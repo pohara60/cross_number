@@ -265,7 +265,11 @@ class AllSquareConstraint extends PuzzleConstraint {
     var clue10 = puzzle.clues['10']!;
     var clue11 = puzzle.clues['11']!;
     var clue12 = puzzle.clues['12']!;
+    final lower = clue10.solution;
+    final upper = clue12.solution;
+    // The hook may run before propagation has solved the bounding clues.
+    if (lower == null || upper == null) return;
     // Clue 11 without clues is between clue 10 and 12
-    clue11.possibleValues = clue11.possibleValues!.where((v) => v > clue10.solution! && v <= clue12.solution!).toSet();
+    clue11.possibleValues = clue11.possibleValues!.where((v) => v > lower && v <= upper).toSet();
   }
 }

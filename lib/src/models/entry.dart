@@ -43,7 +43,17 @@ class Entry extends Expressable {
   List<Constraint> constraints;
 
   /// Skip grid entry propagation if no clue or expression is attached.
-  bool forcePropagation = false;
+  ///
+  /// Set this to `true` for an intentionally unclued entry whose grid
+  /// intersections still matter.
+  bool forcePropagation;
+
+  /// Marks an entry that is intentionally unclued and intentionally not
+  /// constrained by an expression.
+  ///
+  /// Diagnostics use this to distinguish a deliberate omission from a
+  /// forgotten clue. It has no effect on solving.
+  final bool unclued;
 
   // Statements to construct expressions
   final String statements;
@@ -60,6 +70,8 @@ class Entry extends Expressable {
     this.orientation = EntryOrientation.across,
     this.clueId,
     this.constraints = const [],
+    this.unclued = false,
+    this.forcePropagation = false,
     this.statements = '',
   }) {
     initPossibleValues();
@@ -109,6 +121,8 @@ class Entry extends Expressable {
     String? clueId,
     Set<int>? possibleValues,
     List<Constraint>? constraints,
+    bool? unclued,
+    bool? forcePropagation,
     String? statements,
   }) {
     var newEntry = Entry(
@@ -119,6 +133,8 @@ class Entry extends Expressable {
       orientation: orientation ?? this.orientation,
       clueId: clueId ?? this.clueId,
       constraints: constraints ?? this.constraints,
+      unclued: unclued ?? this.unclued,
+      forcePropagation: forcePropagation ?? this.forcePropagation,
       statements: statements ?? this.statements,
     );
     newEntry.initPossibleValues();

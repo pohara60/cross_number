@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:crossnumber/src/models/puzzle_definition.dart';
+import 'package:crossnumber/src/models/puzzle_diagnostics.dart';
 import 'package:crossnumber/src/models/snakes_and_ladders_grid.dart';
 import 'package:crossnumber/src/solver.dart';
 import 'package:crossnumber/src/solver_tracer.dart';
@@ -73,6 +74,8 @@ void main(List<String> arguments) {
     ..addFlag('list', abbr: 'l', negatable: false, help: 'List available puzzles.')
     ..addFlag('trace', abbr: 't', help: 'Enable solver tracing.')
     ..addFlag('backtrace', abbr: 'b', help: 'Enable backtrace tracing.')
+    ..addFlag('diagnostics', abbr: 'd', negatable: false,
+        help: 'Report modelling gaps before solving.')
     ..addFlag('help', abbr: 'h', negatable: false, help: 'Show this help.');
 
   try {
@@ -128,6 +131,12 @@ void main(List<String> arguments) {
 
     final solver =
         Solver(puzzle, allowBacktracking: true, tracer: tracer, useTransitiveGrouping: useTransitiveGrouping);
+
+    // Run after the Solver constructor, because `initialise` hooks may add
+    // entries or derive domains that the diagnostic should see.
+    if (results['diagnostics'] as bool) {
+      print(diagnose(puzzle));
+    }
 
     var mappingStrategy = puzzleName == 'allsquare' ? MappingStrategy.entryPriority : MappingStrategy.cluePriority;
 

@@ -9,6 +9,8 @@ import 'package:crossnumber/src/models/expression_constraint.dart';
 import 'package:crossnumber/src/utils/set.dart';
 import 'package:crossnumber/src/models/entry.dart'; // Added for SolverState
 import 'package:crossnumber/src/models/grid.dart';
+import 'package:crossnumber/src/models/puzzle_constraint.dart';
+import 'package:crossnumber/src/solver_statistics.dart';
 import 'package:crossnumber/src/solver_tracer.dart';
 
 import 'expressions/evaluator.dart';
@@ -51,11 +53,22 @@ class Solver {
   /// Tracer for logging and debugging
   final SolverTracer tracer;
 
+  /// Measurements from the most recent call to [solve].
+  ///
+  /// Statistics are additive; they do not affect the search.
+  final SolverStatistics statistics = SolverStatistics();
+
   /// A flag to track if any updates were made in the last iteration of the solver.
   bool _updated = false;
 
   /// A map of variable names to the clues that depend on them.
   final Map<String, List<Clue>> _variableDependencies = {};
+
+  /// Domains observed when each scoped puzzle constraint last ran.
+  ///
+  /// The map is cleared at the start of every propagation pass so that a
+  /// constraint is always evaluated once after an assignment.
+  final Map<PuzzleConstraint, Map<String, Set<int>?>> _scopeSnapshots = {};
 
   final bool useTransitiveGrouping;
 
@@ -152,6 +165,7 @@ class Solver {
   }
 
   int _backtrack(List<Expressable> expressables, expressableIndex, int solutionCount, [bool Function()? callback]) {
+    statistics.backtrackingNodes++;
     if (expressableIndex == expressables.length) {
       // Base case: All expressables assigned. Check if it's a valid solution.
       if (isSolutionValid()) {
@@ -181,6 +195,7 @@ class Solver {
         'Backtracking: Trying expressable ${currentExpressable.id} -> ${originalPossibleValues.length} ${originalPossibleValues.toShortString()}');
 
     for (final value in originalPossibleValues) {
+      statistics.backtrackingValueAssignments++;
       tracer.logBacktrace('Backtracking: Trying value $value for expressable ${currentExpressable.id}');
       final savedState = _saveState(); // Save the current state before trying a value
 
@@ -240,10 +255,20 @@ class Solver {
   /// This method will delegate to the appropriate solving strategy based on
   /// whether the clue-to-entry mapping is known.
   void solve([bool Function()? callback, MappingStrategy strategy = MappingStrategy.entryPriority]) {
-    if (puzzle.mappingIsKnown) {
-      _solveKnownMapping(callback, allowBacktracking);
-    } else {
-      _solveUnknownMapping(callback, strategy);
+    statistics.reset();
+    final previousCheckAnswer = Expressable.checkAnswer;
+    try {
+      if (puzzle.mappingIsKnown) {
+        _solveKnownMapping(callback, allowBacktracking);
+      } else {
+        _solveUnknownMapping(callback, strategy);
+      }
+    } finally {
+      // Backtracking disables answer checking for speed. Restore the caller's
+      // setting so a later puzzle in the same process still gets the fail-fast
+      // assertion from setAnswers.
+      Expressable.checkAnswer = previousCheckAnswer;
+      statistics.completed = true;
     }
   }
 
@@ -303,8 +328,11 @@ class Solver {
 
     // If solution not exact, start backtracking
     stopwatch.stop();
+    statistics.propagationTime = stopwatch.elapsed;
+    statistics.propagationIterations = iteration;
     if (isSolutionValid()) {
       if (callback != null) callback.call();
+      statistics.solutionsFound = 1;
       tracer.printPuzzle(puzzle);
       tracer.log('Solve time: ${stopwatch.elapsedMilliseconds}ms');
     } else if (!valueBacktracking) {
@@ -322,6 +350,7 @@ class Solver {
       tracer.trace = tracer.traceBacktrace; // Use tracer.logBacktrace for backtracking
       stopwatch.reset();
       stopwatch.start();
+      statistics.backtrackingUsed = true;
       var expressables = _backtrackExpressables();
       var solutionCount = _backtrack(expressables, 0, 0, callback);
       if (solutionCount == 0) {
@@ -330,6 +359,8 @@ class Solver {
         tracer.log("Backtracking: $solutionCount solutions found.");
       }
       stopwatch.stop();
+      statistics.backtrackingTime = stopwatch.elapsed;
+      statistics.solutionsFound = solutionCount;
       tracer.log('Backtracking time: ${stopwatch.elapsedMilliseconds}ms');
       tracer.trace = originalTrace;
     }
@@ -705,9 +736,33 @@ class Solver {
     return (consistent, updated);
   }
 
+  /// Returns true when a scoped constraint has already seen the current
+  /// domains and can be skipped for this pass.
+  bool _scopeUnchanged(PuzzleConstraint constraint) {
+    final scope = constraint.scope;
+    if (scope == null) {
+      _scopeSnapshots.remove(constraint);
+      return false;
+    }
+    final current = <String, Set<int>?>{};
+    for (final id in scope) {
+      final values = puzzle.getExpressable(id).possibleValues;
+      current[id] = values == null ? null : Set<int>.from(values);
+    }
+    final previous = _scopeSnapshots[constraint];
+    _scopeSnapshots[constraint] = current;
+    if (previous == null || previous.length != current.length) return false;
+    const setEquality = SetEquality<int>();
+    for (final id in current.keys) {
+      if (!setEquality.equals(previous[id], current[id])) return false;
+    }
+    return true;
+  }
+
   (bool consistent, bool updated) _propagateConstraints(bool trace) {
     bool changed = false;
     bool localChanged;
+    _scopeSnapshots.clear();
     do {
       localChanged = false;
       if (trace) print('  Propagating constraints...');
@@ -719,6 +774,12 @@ class Solver {
 
       // Propagate puzzle-specific constraints
       for (var constraint in puzzle.puzzleConstraints) {
+        if (_scopeUnchanged(constraint)) {
+          if (trace) {
+            print('    Skipping ${constraint.runtimeType}: scope unchanged');
+          }
+          continue;
+        }
         var (consistent, updated) = constraint.propagate(puzzle, trace: trace);
         if (!consistent) return (false, true);
         if (updated) {
@@ -1076,6 +1137,9 @@ class Solver {
     tracer.trace = tracer.traceBacktrace; // Use tracer.logBacktrace for backtracking
     var solutionCount = 0;
     final stopwatch = Stopwatch()..start();
+    if (unmappedClues.isNotEmpty && availableEntries.isNotEmpty) {
+      statistics.mappingBacktrackingUsed = true;
+    }
 
     // Invoke any backtracking constraint logic
     var updated = false;
@@ -1106,6 +1170,8 @@ class Solver {
     }
 
     stopwatch.stop();
+    statistics.mappingBacktrackingTime = stopwatch.elapsed;
+    statistics.mappingSolutionsFound = solutionCount;
     print('Backtracking time: ${stopwatch.elapsedMilliseconds}ms');
     if (solutionCount > 0) {
       print('Backtracking mappings: $solutionCount solution(s) found!');
@@ -1171,6 +1237,7 @@ class Solver {
     int solutionCount,
     bool Function()? callback,
   ) {
+    statistics.mappingBacktrackingNodes++;
     if (groupIndex == entryGroups.length) {
       // Base case: All entries have been mapped
       if (isSolutionValid()) {
@@ -1286,6 +1353,7 @@ class Solver {
     int solutionCount,
     bool Function()? callback,
   ) {
+    statistics.mappingBacktrackingNodes++;
     if (unmappedClues.isEmpty) {
       // Base case: All expressables assigned. Check if it's a valid solution.
       // All clues have been mapped, now try to solve the puzzle.

@@ -130,7 +130,6 @@ PuzzleDefinition all_square() {
     name: 'all_square',
     gridString: gridString.join('\n'),
     mappingIsKnown: true,
-    puzzleConstraints: [all_squareConstraint()],
     distinctConstraint: DistinctConstraint(allClues: false),
     // orderingConstraints: [OrderingConstraint(allClues: true)],
     entries: {
@@ -291,19 +290,4 @@ answer to be 256 giving 1dn entry 256 and 10ac entry 625. The 529 option fails i
 that the 9 is in the same place for 1dn*/
 }
 
-class all_squareConstraint extends PuzzleConstraint {
-  @override
-  void initialise(PuzzleDefinition puzzle, {bool trace = false}) {}
 
-  @override
-  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
-
-  @override
-  (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
-
-  @override
-  bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) => true;
-
-  @override
-  void onBacktrackingStart(PuzzleDefinition puzzle, {bool trace = false}) {}
-}

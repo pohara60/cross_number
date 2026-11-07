@@ -257,6 +257,9 @@ void setAnswers(PuzzleDefinition puzzle) {
 
 class ElementaryNumberTheoryConstraint extends PuzzleConstraint {
   @override
+  bool get isPlaceholder => true;
+
+  @override
   void initialise(PuzzleDefinition puzzle, {bool trace = false}) {}
 
   @override

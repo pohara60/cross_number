@@ -1100,4 +1100,49 @@ If only a few changes are made, make them in this order:
   in both directions.
 - When `borderseries` is completed, it rejects a sequence with unequal gaps; the current `propagate` only
   enforces monotonicity and `checkSolution` always returns true.
-- `triples` rejects a solution that violates the three commented-out `XII` clues, once they are restored.
+- `triples` accepts every assignment of the two-triangular/one-square characteristics to `q`, `r` and `n`, and
+  rejects a triple that does not contain that multiset.
+
+## Implementation status
+
+The recommendations are being applied incrementally on `feature/solver-recommendations`. The changes are
+additive: existing puzzles still run, and a constraint that does not opt in keeps the old behaviour.
+
+### Framework
+
+- `PuzzleDiagnostics` and `diagnose()` report unconstrained entries, intentionally unclued entries, clues
+  without constraints, placeholder constraints, notes and warnings. The CLI exposes it with `--diagnostics`.
+- `SolverStatistics` and `Solver.statistics` record propagation time and iterations, value-backtracking
+  time, nodes and value assignments, mapping time and nodes, and solution counts.
+- `PuzzleConstraint` has `scope` (default `null`, meaning global) and `isPlaceholder` (default `false`).
+  `PuzzleConstraintBase` supplies no-op defaults. The solver now skips a scoped constraint when none of its
+  scoped domains changed during the current propagation pass.
+- `Entry` has an explicit `unclued` marker for diagnostics and a constructor argument for
+  `forcePropagation`, so an intentionally unclued entry can still take part in grid propagation.
+- `KnownGridDigitsConstraint` turns a row-major grid pattern that is part of the puzzle definition (for
+  example, shaded digits) into pruning and validation. It must not be used for an observed answer: a pattern
+  inferred from a solution is a final check, not a clue, and belongs in a leaf-only `checkSolution` or,
+  preferably, in a test assertion.
+- `Solver.solve` now restores `Expressable.checkAnswer` after it finishes, so the `setAnswers` assertion is
+  not lost for later puzzles in the same process.
+
+### Puzzles updated
+
+| Puzzle | Change | Result |
+|---|---|---|
+| `summingsquares` | A3/A7 marked unclued and forced to propagate; placeholder constraint removed | Solves once in about 3.7 s |
+| `mathematical_inspiration` | Kept the observed message as a leaf-only final check (it is not a clue); A10 marked intentionally unclued | One solution in about 2 s |
+| `all_square` | Placeholder constraint removed; regression test added | Solves in about 98 ms |
+| `asp` | Placeholder constraint removed; regression test added | Solves in about 0.5 s |
+| `triples` | The unassigned `XII` characteristics are expressed as an unordered `£twoTriangularOneSquare` rule (the ordered `XIIa`–`XIIc` clues assumed a mapping the puzzle does not give); unclued entries forced to propagate; placeholder removed | Solves once by propagation in about 12 s |
+| `allsquare` | `onBacktrackingStart` now returns when the bounding clues are unsolved | The hook no longer throws before propagation |
+
+### Still to do
+
+- Unify `OrderingConstraint`, `mappingIsKnown`, `mappingFunction` and `onBacktrackingStart` into one mapping
+  declaration.
+- Make `enforceDistinct` scope-aware, and convert the remaining leaf-only checks (`couples_differences`,
+  `relationship`, `splits`, `twosquares`) into propagation where possible.
+- Remove or implement the remaining placeholder constraint in `elementary_number_theory`.
+- Complete `borderseries`.
+- Add solution capture and report generation so the solver no longer needs to print to communicate results.

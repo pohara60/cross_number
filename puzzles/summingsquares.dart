@@ -72,14 +72,13 @@ PuzzleDefinition summingsquares() {
     name: 'SummingSquares',
     gridString: gridString.join('\n'),
     mappingIsKnown: true,
-    puzzleConstraints: [SummingSquaresConstraint()],
     // orderingConstraints: [OrderingConstraint(allClues: true)],
     entries: {
       'A1': Entry(id: 'A1', constraints: [ExpressionConstraint(r'#square')]),
-      'A3': Entry(id: 'A3', constraints: []),
+      'A3': Entry(id: 'A3', unclued: true, forcePropagation: true, constraints: []),
       'A5': Entry(id: 'A5', constraints: [ExpressionConstraint(r'A1+A6+D1+D2+D4')]),
       'A6': Entry(id: 'A6', constraints: [ExpressionConstraint(r'#square')]),
-      'A7': Entry(id: 'A7', constraints: []),
+      'A7': Entry(id: 'A7', unclued: true, forcePropagation: true, constraints: []),
       'D1': Entry(id: 'D1', constraints: [ExpressionConstraint(r'#square'), ExpressionConstraint(r'$square A7')]),
       'D2': Entry(id: 'D2', constraints: [ExpressionConstraint(r'#square'), ExpressionConstraint(r'$square A3')]),
       'D4': Entry(id: 'D4', constraints: [ExpressionConstraint(r'#square')]),
@@ -127,21 +126,4 @@ PuzzleDefinition summingsquares() {
 void setAnswers(PuzzleDefinition puzzle) {
   // puzzle.clues['1D']!.answer = 11;
   // puzzle.entries['D1']!.answer = 11;
-}
-
-class SummingSquaresConstraint extends PuzzleConstraint {
-  @override
-  void initialise(PuzzleDefinition puzzle, {bool trace = false}) {}
-
-  @override
-  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
-
-  @override
-  (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
-
-  @override
-  bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) => true;
-
-  @override
-  void onBacktrackingStart(PuzzleDefinition puzzle, {bool trace = false}) {}
 }

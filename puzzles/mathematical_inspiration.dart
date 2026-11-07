@@ -33,7 +33,7 @@ PuzzleDefinition mathematicalInspiration() {
       'A6': Entry(id: 'A6', constraints: [ExpressionConstraint(r"#harshad")]),
       'A8':
           Entry(id: 'A8', constraints: [ExpressionConstraint(r"#palindrome")]),
-      'A10': Entry(id: 'A10'),
+      'A10': Entry(id: 'A10', unclued: true),
       'A11':
           Entry(id: 'A11', constraints: [ExpressionConstraint(r"$jumble A1")]),
       'D1': Entry(
@@ -45,8 +45,7 @@ PuzzleDefinition mathematicalInspiration() {
           Entry(id: 'D3', constraints: [ExpressionConstraint(r"#triangular")]),
       'D4': Entry(id: 'D4', constraints: [ExpressionConstraint(r"$jumble D7")]),
       'D5': Entry(
-          id: 'D5',
-          constraints: [ExpressionConstraint(r"$square $digitsum A11")]),
+          id: 'D5', constraints: [ExpressionConstraint(r"$square $digitsum A11")]),
       'D7': Entry(id: 'D7', constraints: [ExpressionConstraint(r"D2 + D5")]),
       'D9':
           Entry(id: 'D9', constraints: [ExpressionConstraint(r"#square + A6")]),
@@ -74,34 +73,25 @@ void setAnswers(PuzzleDefinition puzzle) {
   puzzle.entries['D9']!.answer = 51;
 }
 
-class MathematicalInspirationConstraint extends PuzzleConstraint {
-  @override
-  void initialise(PuzzleDefinition puzzle, {bool trace = false}) {}
-
-  @override
-  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) =>
-      (true, false);
-
-  @override
-  (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) =>
-      (true, false);
-
+/// Final answer check, not a puzzle rule.
+///
+/// The message was observed from the puzzle's solutions; it is not given in
+/// the puzzle statement. The check therefore runs at the leaf only and must
+/// not prune the search, or it would hide whether the clues determine the
+/// answer.
+class MathematicalInspirationConstraint extends PuzzleConstraintBase {
   @override
   bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) {
     var digits = puzzle.grids.values.first.getDigits();
     var sequence = digits.join();
-    // 191914208212518202119 is correct
+    // 191914208212518202119 is the observed answer
     // S AIN T HU BER T U S
     if (sequence != '191914208212518202119') {
       if (trace) {
-        print(
-            'MathematicalInspirationConstraint: Sequence $sequence is not correct');
+        print('MathematicalInspirationConstraint: Sequence $sequence is not correct');
       }
       return false;
     }
     return true;
   }
-
-  @override
-  void onBacktrackingStart(PuzzleDefinition puzzle, {bool trace = false}) {}
 }
