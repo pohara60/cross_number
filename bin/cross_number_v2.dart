@@ -76,8 +76,15 @@ final puzzleMap = <String, PuzzleDefinition Function()>{
 const v2Puzzles = <String>{
   'simple_puzzle',
   'abcd',
+  'after_nicholas',
   'all_square',
   'asp',
+  'increasing_prime',
+  'mathematical_inspiration',
+  'puzzle3',
+  'relationship',
+  'summingsquares',
+  'wheels',
 };
 
 void main(List<String> arguments) {

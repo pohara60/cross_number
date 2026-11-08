@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:crossnumber/src/models/entry.dart';
 import 'package:crossnumber/src/models/expressable.dart';
 import 'package:crossnumber/src/models/puzzle_definition.dart';
 import 'package:crossnumber/src/solver_statistics.dart';
@@ -128,6 +129,23 @@ class DomainStore {
   Iterable<Expressable> get expressables => _byId.values;
 
   Iterable<String> get ids => _byId.keys;
+
+  /// Adds expressables that were created after this store was built.
+  ///
+  /// A puzzle constraint's `initialise` hook may add entries. The root trail is
+  /// cleared straight afterwards, so only future changes to the new domains
+  /// need recording.
+  void refresh() {
+    for (final variable in puzzle.variables.values) {
+      _byId.putIfAbsent(variable.id, () => variable);
+    }
+    for (final clue in puzzle.clues.values) {
+      _byId.putIfAbsent(clue.id, () => clue);
+    }
+    for (final entry in puzzle.entries.values) {
+      _byId.putIfAbsent(entry.id, () => entry);
+    }
+  }
 
   Expressable lookup(String id) {
     final cached = _byId[id];
@@ -346,7 +364,129 @@ class EngineProblem {
     for (final constraint in constraints.constraints) {
       if (!constraint.check(this)) return false;
     }
-    return puzzle.isSolutionValid();
+    if (!puzzle.isSolutionValid()) return false;
+
+    // `PuzzleDefinition.isSolutionValid` only checks entries. A fixture or a
+    // puzzle without entries would therefore look complete while its clues and
+    // variables are still ambiguous.
+    if (puzzle.entries.isEmpty) {
+      return puzzle.clues.values.every((clue) => clue.isSolved) &&
+          puzzle.variables.values.every((variable) => variable.isSolved);
+    }
+    return true;
+  }
+
+  /// Runs a backtracking search over the current domains.
+  ///
+  /// The search branches on the unassigned expressable with the fewest
+  /// remaining values, breaking ties by the number of scoped constraints that
+  /// touch it and then by id. After every assignment it propagates to a fixed
+  /// point and undoes the assignment with the trail on backtrack.
+  ///
+  /// [accept] is called once per complete solution and may return false to stop
+  /// the search early. [stopAfterFirst] stops after the first solution without
+  /// calling [accept] for anything else.
+  SearchOutcome search({
+    bool stopAfterFirst = true,
+    bool Function()? accept,
+  }) {
+    final stopwatch = Stopwatch()..start();
+    final solutions = <Map<String, int>>[];
+    var stopped = false;
+
+    statistics.backtrackingUsed = true;
+
+    void recordSolution() {
+      final values = <String, int>{};
+      for (final expressable in domains.expressables) {
+        final possibleValues = expressable.possibleValues;
+        if (possibleValues != null && possibleValues.length == 1) {
+          values[expressable.id] = possibleValues.single;
+        }
+      }
+      solutions.add(values);
+      statistics.solutionsFound++;
+      tracer.logBacktrace('Search: solution ${solutions.length} found.');
+    }
+
+    void recurse(int depth) {
+      if (stopped) return;
+
+      statistics.backtrackingNodes++;
+      if (depth > statistics.maxSearchDepth) statistics.maxSearchDepth = depth;
+
+      final candidate = _selectSearchExpressable();
+      if (candidate == null) {
+        if (checkSolution()) {
+          recordSolution();
+          final proceed = accept?.call() ?? true;
+          if (!proceed || stopAfterFirst) stopped = true;
+        }
+        return;
+      }
+
+      final values = candidate.possibleValues!.toList()..sort();
+      final entry = candidate is Entry ? candidate : null;
+      for (final value in values) {
+        if (stopped) break;
+
+        final mark = domains.trail.mark;
+        statistics.backtrackingValueAssignments++;
+        tracer.logBacktrace('Search: trying ${candidate.id}=$value.');
+
+        domains.set(candidate, {value});
+
+        // The legacy engine forces propagation for an entry that is assigned
+        // directly. Grid intersections otherwise skip entries with no clue or
+        // expression, which are exactly the entries search has to decide.
+        final forcedPropagation = entry != null && !entry.forcePropagation;
+        if (forcedPropagation) entry.forcePropagation = true;
+        var consistent = false;
+        try {
+          consistent = propagate();
+        } finally {
+          if (forcedPropagation) entry.forcePropagation = false;
+        }
+
+        if (consistent) recurse(depth + 1);
+        domains.undoTo(mark);
+      }
+    }
+
+    recurse(0);
+    stopwatch.stop();
+    statistics.backtrackingTime += stopwatch.elapsed;
+
+    return SearchOutcome(
+      solutions: solutions,
+      complete: !stopped,
+    );
+  }
+
+  /// The unassigned expressable with the smallest domain, tie-broken by degree
+  /// and then id. Returns null when every domain is null or a singleton.
+  Expressable? _selectSearchExpressable() {
+    Expressable? best;
+    var bestSize = 0;
+    var bestDegree = 0;
+
+    for (final expressable in domains.expressables) {
+      final values = expressable.possibleValues;
+      if (values == null || values.length <= 1) continue;
+
+      final size = values.length;
+      final degree = constraints.forExpressable(expressable.id).length;
+      final better = best == null ||
+          size < bestSize ||
+          (size == bestSize && degree > bestDegree) ||
+          (size == bestSize && degree == bestDegree && expressable.id.compareTo(best.id) < 0);
+      if (better) {
+        best = expressable;
+        bestSize = size;
+        bestDegree = degree;
+      }
+    }
+    return best;
   }
 
   /// A stable snapshot of every expressable domain.
@@ -356,4 +496,19 @@ class EngineProblem {
         expressable.id: expressable.possibleValues == null ? null : Set<int>.from(expressable.possibleValues!),
     };
   }
+}
+
+/// The result of one [EngineProblem.search] call.
+class SearchOutcome {
+  /// Complete assignments found, each keyed by expressable id.
+  final List<Map<String, int>> solutions;
+
+  /// True when the search exhausted the tree. False when it stopped early
+  /// after the first solution or because the caller's callback returned false.
+  final bool complete;
+
+  const SearchOutcome({
+    required this.solutions,
+    required this.complete,
+  });
 }

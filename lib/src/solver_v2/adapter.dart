@@ -40,6 +40,7 @@ class PuzzleDefinitionAdapter {
     // before the first propagation pass and then mark the resulting state as
     // the root of the trail.
     problem.initialise();
+    domains.refresh();
     domains.clearTrail();
 
     return problem;

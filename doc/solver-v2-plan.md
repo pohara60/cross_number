@@ -196,8 +196,15 @@ Keep a migration list in the CLI or a test config:
 const v2Puzzles = <String>{
   'simple_puzzle',
   'abcd',
+  'after_nicholas',
   'all_square',
   'asp',
+  'increasing_prime',
+  'mathematical_inspiration',
+  'puzzle3',
+  'relationship',
+  'summingsquares',
+  'wheels',
 };
 ```
 
@@ -348,8 +355,49 @@ Known Phase 1 limits:
 - Unknown clue-to-entry mapping is not implemented; the migrated puzzles all have known mapping.
 - Multi-grid cross references and table/reverse-pair constraints are not yet covered by fixtures.
 
-### Next: Phase 2
+### Phase 2 complete: generic search
 
-- Add `Search` (MRV/degree, trail undo, propagation after assignment, leaf validation).
-- Add `search_fixture.dart`.
-- Migrate the remaining known-mapping puzzles and add parity and benchmark tests.
+- `EngineProblem.search` branches on the unassigned expressable with the fewest values (MRV),
+  tie-broken by degree and id.
+- Each assignment propagates to a fixed point, then the trail is undone on backtrack.
+- Leaf validation calls every constraint's `check` and `PuzzleDefinition.isSolutionValid`.
+- `SolveOptions.stopAfterFirstSolution` and the `solve` callback control first-solution versus
+  exhaustive search.
+- `SearchOutcome` reports the solutions and whether the search was exhaustive.
+- `DomainStore.refresh` picks up expressables added by a puzzle constraint's `initialise` hook.
+- Expression and expression-group propagation now mirror the legacy update rule: a new set only
+  replaces a domain when it is strictly smaller. This matters on partially known expressions.
+- A group that exceeds the evaluator's combination limit no longer reports an inconsistency. It
+  is left untouched and retried when its inputs change, matching the legacy fallback.
+
+Tests:
+
+- `test/solver_v2/fixtures/search_fixture.dart`: propagation leaves the puzzle ambiguous; a
+  leaf-only constraint makes the solution unique; exhaustive search finds three solutions
+  without it.
+- Search tests cover MRV selection indirectly, trail undo, first-solution stopping, callback
+  stopping, exhaustive counting and legacy solution-count parity.
+
+Verified known-mapping parity against legacy on the first solution:
+
+| Puzzle | Search used | Result |
+|---|---|---|
+| `simple_puzzle`, `abcd`, `all_square`, `asp` | no | existing Phase 1 parity |
+| `after_nicholas` | no | 20/20 entries match |
+| `increasing_prime` | yes | 19/19 entries match |
+| `puzzle3` | yes | 8/8 entries match |
+| `summingsquares` | yes | 8/8 entries match |
+| `mathematical_inspiration` | yes | 12/12 entries match |
+| `relationship` | yes | 32/32 entries match |
+| `wheels` | no | 18/18 entries match |
+
+`puzzle2` and `threes` have multiple valid solutions; their first solutions differ only in
+unconstrained or ambiguous values. They stay on legacy until exhaustive-solution parity is
+tested. `couples_differences` still takes too long in search and stays on legacy.
+
+### Next: Phase 3
+
+- Add `MappingSolver` and `ClueMapping` for unknown mappings.
+- Reuse `getPossibleEntriesForClues`, `getPossibleCluesForEntries` and `mappingFunction`.
+- Enable propagation after mapping assignments.
+- Migrate `allsquare`, `primania`, `sum_squares` and `splits`.

@@ -7,10 +7,8 @@ import 'engine.dart';
 
 /// Options for [SolverV2].
 class SolveOptions {
-  /// Whether search may be used after propagation.
-  ///
-  /// Phase 1 implements propagation only. The flag is kept so callers and the
-  /// CLI can already express their intent.
+  /// Whether search may be used when propagation alone does not solve the
+  /// puzzle.
   final bool allowBacktracking;
 
   /// Stop after the first complete solution.
@@ -48,13 +46,13 @@ class SolveResult {
   /// True when propagation produced a complete, valid solution.
   final bool solved;
 
-  /// True when this run performed search. Always false in phase 1.
+  /// True when this run used backtracking search.
   final bool searchUsed;
 
-  /// True when search was exhaustive. Always false in phase 1.
+  /// True when search exhausted the tree rather than stopping early.
   final bool searchComplete;
 
-  /// Solutions found. Phase 1 returns zero or one.
+  /// Solutions found.
   final List<SolverSolution> solutions;
 
   /// The final domains, useful for parity tests and diagnostics.
@@ -138,10 +136,13 @@ class SolverV2 {
     ).build();
   }
 
-  /// Runs the current engine.
+  /// Runs the engine.
   ///
-  /// Phase 1 is propagation only: it does not backtrack. If propagation does
-  /// not solve the puzzle, the result reports that search would be required.
+  /// Propagation runs first. If it does not produce a complete solution,
+  /// backtracking search runs when [SolveOptions.allowBacktracking] is true.
+  ///
+  /// [callback] is called once per solution and may return false to stop the
+  /// search early.
   SolveResult solve([bool Function()? callback]) {
     statistics.reset();
     final previousCheckAnswer = Expressable.checkAnswer;
@@ -150,34 +151,50 @@ class SolverV2 {
     try {
       final problem = _ensureProblem();
       final consistent = problem.propagate();
-      final solved = consistent && problem.checkSolution();
 
-      if (solved) {
+      var searchUsed = false;
+      var searchComplete = false;
+      var solutions = <SolverSolution>[];
+      String? reason;
+
+      if (!consistent) {
+        reason = 'Propagation found an inconsistency.';
+        tracer.logSolve('SolverV2: propagation found an inconsistency.');
+      } else if (problem.checkSolution()) {
         statistics.solutionsFound = 1;
+        solutions = [SolverSolution.fromPuzzle(puzzle)];
         callback?.call();
         tracer.logSolve('SolverV2: solution found by propagation.');
-      } else if (consistent) {
-        tracer.logSolve('SolverV2: propagation finished but the puzzle is not solved.');
+      } else if (options.allowBacktracking) {
+        searchUsed = true;
+        tracer.logSolve('SolverV2: propagation incomplete, starting search.');
+        final outcome = problem.search(
+          stopAfterFirst: options.stopAfterFirstSolution,
+          accept: callback,
+        );
+        searchComplete = outcome.complete;
+        solutions = [for (final values in outcome.solutions) SolverSolution(values)];
+        if (solutions.isEmpty) {
+          reason = 'Search exhausted all branches without finding a solution.';
+          tracer.logSolve('SolverV2: search found no solution.');
+        } else {
+          tracer.logSolve('SolverV2: search found ${solutions.length} solution(s).');
+        }
       } else {
-        tracer.logSolve('SolverV2: propagation found an inconsistency.');
+        reason = 'Propagation reached a fixed point but the puzzle is not fully '
+            'solved and backtracking is disabled.';
+        tracer.logSolve('SolverV2: propagation finished but the puzzle is not solved.');
       }
-
-      final solutions = solved ? [SolverSolution.fromPuzzle(puzzle)] : const <SolverSolution>[];
 
       return SolveResult(
         consistent: consistent,
-        solved: solved,
-        searchUsed: false,
-        searchComplete: false,
+        solved: solutions.isNotEmpty,
+        searchUsed: searchUsed,
+        searchComplete: searchComplete,
         solutions: solutions,
         domains: problem.domainSnapshot(),
         statistics: statistics,
-        reason: solved
-            ? null
-            : consistent
-                ? 'Propagation reached a fixed point but the puzzle is not fully '
-                    'solved. Backtracking search is not implemented yet.'
-                : 'Propagation found an inconsistency.',
+        reason: reason,
       );
     } finally {
       Expressable.checkAnswer = previousCheckAnswer;

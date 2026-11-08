@@ -50,7 +50,14 @@ class ExpressionPropagationConstraint extends ScopedConstraint {
     }
 
     final newValues = results.map((result) => result.value).toSet();
-    var updated = problem.domains.intersect(expressable, newValues);
+    final currentValues = expressable.possibleValues;
+    var updated = false;
+    // Mirror the legacy update rule: only narrow when the new set is strictly
+    // smaller. Equal-size replacements are ignored, which keeps the engines in
+    // step on expressions that are evaluated from a partially known state.
+    if (currentValues == null || newValues.length < currentValues.length) {
+      updated = problem.domains.intersect(expressable, newValues);
+    }
     if (expressable.possibleValues?.isEmpty ?? false) {
       return (false, updated);
     }
@@ -68,7 +75,10 @@ class ExpressionPropagationConstraint extends ScopedConstraint {
       final variableValues =
           usableResults.map((result) => result.variableValues[variableName]).whereType<int>().toSet();
       if (variableValues.isEmpty) continue;
-      updated = problem.domains.intersect(variable, variableValues) || updated;
+      final currentValues = variable.possibleValues;
+      if (currentValues == null || variableValues.length < currentValues.length) {
+        updated = problem.domains.intersect(variable, variableValues) || updated;
+      }
       if (variable.possibleValues?.isEmpty ?? false) {
         return (false, updated);
       }
@@ -103,9 +113,13 @@ class ExpressionGroupConstraint extends ScopedConstraint {
     final combinations = <Map<String, int>>[];
     try {
       final consistent = _solve(problem, expressables, const {}, combinations);
-      if (!consistent) return (false, false);
+      if (!consistent) return (true, false);
     } on EvaluatorNotPossibleException {
-      return (false, false);
+      // Too many combinations to evaluate with the current domains. The legacy
+      // solver stops propagation here and falls back to search. Leaving the
+      // group untouched lets the scoped engine continue with other constraints
+      // and retry once the group's inputs change.
+      return (true, false);
     }
 
     if (combinations.isEmpty) return (true, false);
@@ -114,7 +128,10 @@ class ExpressionGroupConstraint extends ScopedConstraint {
     for (final expressable in expressables) {
       final values = combinations.map((combination) => combination[expressable.id]).whereType<int>().toSet();
       if (values.isEmpty) continue;
-      updated = problem.domains.intersect(expressable, values) || updated;
+      final currentValues = expressable.possibleValues;
+      if (currentValues == null || values.length < currentValues.length) {
+        updated = problem.domains.intersect(expressable, values) || updated;
+      }
       if (expressable.possibleValues?.isEmpty ?? false) {
         return (false, updated);
       }
@@ -124,7 +141,10 @@ class ExpressionGroupConstraint extends ScopedConstraint {
       final variable = problem.puzzle.getExpressable(variableName);
       final values = combinations.map((combination) => combination[variableName]).whereType<int>().toSet();
       if (values.isEmpty) continue;
-      updated = problem.domains.intersect(variable, values) || updated;
+      final currentValues = variable.possibleValues;
+      if (currentValues == null || values.length < currentValues.length) {
+        updated = problem.domains.intersect(variable, values) || updated;
+      }
       if (variable.possibleValues?.isEmpty ?? false) {
         return (false, updated);
       }
