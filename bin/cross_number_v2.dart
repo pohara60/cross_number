@@ -8,6 +8,7 @@ import 'package:crossnumber/src/models/puzzle_diagnostics.dart';
 import 'package:crossnumber/src/models/snakes_and_ladders_grid.dart';
 import 'package:crossnumber/src/solver.dart';
 import 'package:crossnumber/src/solver_tracer.dart';
+import 'package:crossnumber/src/solver_v2/solver_v2.dart';
 import '../puzzles/abcd.dart';
 import '../puzzles/after_nicholas.dart';
 import '../puzzles/allsquare.dart';
@@ -68,14 +69,29 @@ final puzzleMap = <String, PuzzleDefinition Function()>{
   'borderseries': borderseries,
 };
 
+/// Puzzles that are known to solve with the features implemented in SolverV2.
+///
+/// A puzzle is only added after the engine features it uses have stage tests
+/// and the puzzle has a parity test against the legacy solver.
+const v2Puzzles = <String>{
+  'simple_puzzle',
+  'abcd',
+  'all_square',
+  'asp',
+};
+
 void main(List<String> arguments) {
   final parser = ArgParser()
     ..addOption('puzzle', abbr: 'p', help: 'The name of the puzzle to solve.')
     ..addFlag('list', abbr: 'l', negatable: false, help: 'List available puzzles.')
     ..addFlag('trace', abbr: 't', help: 'Enable solver tracing.')
     ..addFlag('backtrace', abbr: 'b', help: 'Enable backtrace tracing.')
-    ..addFlag('diagnostics', abbr: 'd', negatable: false,
-        help: 'Report modelling gaps before solving.')
+    ..addFlag('diagnostics', abbr: 'd', negatable: false, help: 'Report modelling gaps before solving.')
+    ..addOption('engine',
+        abbr: 'e',
+        allowed: ['auto', 'legacy', 'v2'],
+        defaultsTo: 'auto',
+        help: 'Solver engine. auto uses v2 for migrated puzzles and legacy otherwise.')
     ..addFlag('help', abbr: 'h', negatable: false, help: 'Show this help.');
 
   try {
@@ -126,6 +142,39 @@ void main(List<String> arguments) {
       traceSolve: results['trace'] as bool,
       traceBacktrace: results['backtrace'] as bool,
     );
+
+    final requestedEngine = results['engine'] as String;
+    final engine = requestedEngine == 'auto' ? (v2Puzzles.contains(puzzleName) ? 'v2' : 'legacy') : requestedEngine;
+    print('Engine: $engine');
+
+    if (engine == 'v2') {
+      final solver = SolverV2(puzzle, tracer: tracer);
+
+      // Run after the engine has applied `initialise` hooks, because those hooks
+      // may derive domains that the diagnostic should see.
+      solver.initialise();
+      if (results['diagnostics'] as bool) {
+        print(diagnose(puzzle));
+      }
+
+      final result = solver.solve();
+      print(result);
+
+      for (final grid in puzzle.grids.values) {
+        print(grid);
+      }
+      print('Entries:');
+      for (final entry in puzzle.entries.values) {
+        final value = entry.solution;
+        print('${entry.id}: ${value ?? '${entry.possibleValues?.length ?? 0} values'}');
+      }
+      print('Clues:');
+      for (final clue in puzzle.clues.values) {
+        final value = clue.solution;
+        print('${clue.id}: ${value ?? '${clue.possibleValues?.length ?? 0} values'}');
+      }
+      return;
+    }
 
     var useTransitiveGrouping = ['asp', 'borderseries'].contains(puzzleName);
 

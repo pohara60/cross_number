@@ -1,0 +1,355 @@
+# SolverV2 plan
+
+## 1. Decision
+
+Build **`SolverV2` as a new engine layer** over the existing `PuzzleDefinition` model. Keep the
+current `Solver` as the **legacy engine and fallback** until the new engine has parity.
+
+This is a `solver_v2` in the sense that the search and propagation engine is new. It is **not** a
+new model, parser, evaluator or grid implementation. The new engine consumes the existing
+`PuzzleDefinition`, `Expressable`, `Entry`, `Clue`, `Variable`, `Grid`, `Cell`, `Evaluator`,
+`Parser`, `ExpressionInverter`, registries, `PuzzleConstraint`, `OrderingConstraint`,
+`DistinctConstraint`, `SolverStatistics`, `PuzzleDiagnostics` and `SolverTracer`.
+
+The migration is incremental:
+
+- The legacy solver remains the default and keeps existing behaviour.
+- The new engine is selected with `--engine=v2`.
+- A puzzle is migrated to the new engine only when all features it needs are implemented.
+- The legacy solver remains available as a fallback until the new engine passes the full catalogue.
+
+## 2. Baseline
+
+- Branch: `feature/solver-recommendations`
+- Commit: `0b563d7`
+- Existing tests: 134 pass, 4 skipped.
+- Existing recommendations: `doc/backtracking-solver.md`.
+- The new engine should start from this baseline and must not regress the existing tests.
+
+## 3. Goals and non-goals
+
+### Goals
+
+- A generic, scoped constraint-propagation and backtracking engine.
+- A single source of truth for domains, using the existing `Expressable` values.
+- A search that can choose variables dynamically, propagate after each assignment and undo with a
+  trail.
+- A mapping layer for unknown clue-to-entry mappings.
+- A clear old-versus-new boundary.
+- Solutions and statistics returned by the solver, not printed as a side effect.
+- An incremental migration path with per-stage fixtures and per-puzzle parity tests.
+
+### Non-goals
+
+- A second puzzle model.
+- A second expression parser, evaluator or inverter.
+- A second generator or digit-extraction implementation.
+- A second grid/intersection model.
+- A full GUI.
+- Replacing the legacy solver in one step.
+
+## 4. Architecture
+
+### New code
+
+Create `lib/src/solver_v2/`:
+
+| File | Responsibility |
+|---|---|
+| `solver_v2.dart` | `SolverV2`, `SolveOptions`, `SolveResult`, `Solution` |
+| `engine.dart` | `EngineProblem`, `DomainStore`, `ConstraintStore`, `Trail`, `Search` |
+| `constraints.dart` | `ScopedConstraint`, `ExpressionPropagationConstraint`, `CellIntersectionConstraint`, `AllDifferentConstraint`, `OrderingPropagationConstraint`, `PuzzleConstraintAdapter` |
+| `adapter.dart` | `PuzzleDefinitionAdapter` |
+| `mapping.dart` | `ClueMapping`, `MappingSolver` |
+
+### Reused code
+
+- `PuzzleDefinition`, `Expressable`, `Entry`, `Clue`, `Variable`, `Grid`, `Cell`
+- `Evaluator`, `Parser`, `ExpressionInverter`
+- `GeneratorRegistry`, `MonadicFunctionRegistry`, `PolyadicFunctionRegistry`
+- `PuzzleConstraint`, `OrderingConstraint`, `DistinctConstraint`
+- `SolverStatistics`, `SolverTracer`, `PuzzleDiagnostics`
+
+### Explicitly not duplicated
+
+- A second `Expressable`/`Entry`/`Problem`/`Variable` model.
+- A second expression parser, evaluator or inverter.
+- A second generator set or digit helper.
+- A second grid or intersection implementation.
+
+## 5. Old versus new boundary
+
+| Area | Old `Solver` | New `SolverV2` |
+|---|---|---|
+| Public API | `Solver(puzzle).solve()` | `SolverV2(puzzle).solve()` |
+| Known mapping | `_solveKnownMapping` | `Search` + `ConstraintStore` |
+| Unknown mapping | `_solveUnknownMapping`, `_solveWithBacktrackingBy*` | `MappingSolver` |
+| Propagation | `_propagateConstraints` monolith | `ConstraintStore` + scoped constraints |
+| Value search | `_backtrack`, `_backtrackExpressables` | MRV/degree search + trail |
+| State restore | `_saveState`/`_restoreState` full copies | `Trail` undo |
+| Distinctness | `_enforceDistinctValues` | `AllDifferentConstraint` |
+| Ordering | `_enforceOrderingConstraints` | `OrderingPropagationConstraint` |
+| Custom rules | `PuzzleConstraint` lifecycle | `PuzzleConstraintAdapter` |
+| Results | prints; returns `void` | `SolveResult` with solutions + statistics |
+| Shared | model, expressions, grids, registries, diagnostics, stats | same |
+
+The legacy solver stays in `lib/src/solver.dart`. The new engine lives in
+`lib/src/solver_v2/`. The CLI chooses the engine with `--engine=legacy|v2`.
+
+## 6. Engine design
+
+### Domains
+
+- `DomainStore` wraps the existing `Set<int>?` on `Expressable`.
+- `null` means "not yet initialised".
+- `DomainStore` is the single read/write view over `PuzzleDefinition`.
+- A `Trail` records changes and restores them, instead of copying every domain on every
+  assignment.
+- `PuzzleConstraint` may mutate domains directly. The adapter syncs and records the diff.
+
+### Constraints
+
+```dart
+abstract class ScopedConstraint {
+  Set<String> get scope; // null means global
+  (bool consistent, bool updated) propagate(EngineProblem problem);
+  bool check(EngineProblem problem); // leaf/final validation
+}
+```
+
+- `ConstraintStore` indexes constraints by variable ID.
+- Propagation uses a queue of changed variables.
+- A constraint is re-evaluated when its scope changes.
+- Global constraints run on every pass.
+- `updated` enqueues dependent constraints.
+
+### Search
+
+- Variable selection: minimum remaining values, tie-broken by degree, then ID.
+- Value ordering: ascending initially; least-constraining-value later.
+- After each assignment: propagate, then recurse; undo on backtrack.
+- Collect all solutions or stop at the first, depending on the callback/option.
+- At a leaf: call `PuzzleDefinition.isSolutionValid()` and every constraint's `check()`.
+- Return `SolveResult`: solutions, count, statistics, complete flag, reason.
+
+### Constraint types
+
+- **Expression**: reuse `Evaluator` on parsed expression trees. Parse once. Update the owner and
+  its variables. Do not inject or remove builtins from live solver state.
+- **Grid intersections**: one `CellIntersectionConstraint` per cell with two or more entries.
+  Check all pairs (across/down/up) and both directions using `Cell` indices and
+  `Entry.possibleValues`.
+- **All-different**: one `AllDifferentConstraint` per group. Port the N-values-for-N-variables
+  and solved-value elimination logic. Make groups explicit and configurable.
+- **Ordering**: `OrderingPropagationConstraint` with forward/backward min/max passes.
+- **Puzzle constraints**: `PuzzleConstraintAdapter` calls `initialise`, `propagate`,
+  `enforceDistinct`, `checkSolution` and `onBacktrackingStart`. A null scope means global.
+
+### Mapping
+
+- `ClueMapping` carries `isKnown`, `transform`, `orderedClueIds` and `allowedEntries`.
+- Reuse `getPossibleEntriesForClues` and `getPossibleCluesForEntries`.
+- Run propagation after each clue-to-entry assignment.
+- First version: a two-level search, mapping outer and value inner. Unify later if needed.
+
+### Statistics
+
+- Reuse `SolverStatistics`.
+- Add constraint checks, domain removals, first empty domain and maximum depth.
+- `SolveResult` returns solutions and statistics; printing becomes optional.
+- Preserve `Expressable.checkAnswer` and restore it in a `finally` block.
+
+## 7. Stage fixtures
+
+Create small fixtures in `test/solver_v2/fixtures/`. They are unit tests for the engine, not
+catalogue puzzles. They are not added to the CLI `puzzleMap`.
+
+| Stage | Fixture | What it exercises |
+|---|---|---|
+| 1 | `expression_fixture.dart` | Expression propagation, known mapping, variables, unique answer |
+| 2 | `grid_fixture.dart` | Across/down/up intersections, symmetric propagation, leading-zero rules |
+| 3 | `distinct_fixture.dart` | All-different groups, N-values-for-N-variables, solved-value elimination |
+| 4 | `ordering_fixture.dart` | Forward/backward ordering propagation |
+| 5 | `search_fixture.dart` | Backtracking, MRV/degree selection, trail/undo, first/all solutions |
+| 6 | `mapping_fixture.dart` | Unknown mapping, `mappingFunction`, mapping order, mapping propagation |
+| 7 | `custom_constraint_fixture.dart` | `PuzzleConstraint` lifecycle, scope skipping, leaf check, propagation |
+| 8 | `multigrid_fixture.dart` | Two grids, cross-grid references, both directions |
+| 9 | `table_fixture.dart` | Table and reverse-pair constraints |
+
+Each fixture is a small `PuzzleDefinition` with:
+
+- a known unique solution;
+- a known answer;
+- a legacy-engine test and a v2 test;
+- a parity test asserting the same solution(s) and count;
+- a "constraint disabled" test proving the constraint does work;
+- a statistics test where relevant.
+
+The fixtures are stable and fast. They are not real puzzles. They are the engine's regression
+suite.
+
+## 8. Real-puzzle migration
+
+Keep a migration list in the CLI or a test config:
+
+```dart
+const v2Puzzles = <String>{
+  'simple_puzzle',
+  'abcd',
+  'all_square',
+  'asp',
+};
+```
+
+A puzzle is added to this list only when the engine supports every feature it uses. Until then,
+it runs on the legacy solver.
+
+| Stage | Engine features | Real puzzles to migrate |
+|---|---|---|
+| 1 | Expressions, known mapping | `simple_puzzle`, `abcd`, `after_nicholas`, `wheels`, `relationship`, `mathematical_inspiration`, `puzzle2`, `puzzle3`, `threes` |
+| 2 | Grid intersections | `all_square`, `asp`, `twosquares`, `summingsquares`, `couples_differences`, `increasing_prime`, `triples`, `elementary_number_theory`, `containing_pi`, `yet_another_sudoku` |
+| 3 | Distinctness, ordering | `sum_squares`, `splits`, `allsquare`, `primania` |
+| 4 | Search | Puzzles that need backtracking after propagation |
+| 5 | Unknown mapping | `allsquare`, `primania`, `sum_squares`, `splits`, `borderseries` |
+| 6 | Custom constraints | `snakes_and_ladders`, `containing_pi`, `yet_another_sudoku`, `couples_differences`, `relationship`, `borderseries`, `triples`, `elementary_number_theory` |
+| 7 | Multi-grid | `thirty`, `die_another_day` |
+| 8 | Table/reverse pair | `onesumamuse`, `triples`, `snakes_and_ladders` |
+
+The order within a stage is flexible. The rule is: do not migrate a puzzle until its features
+are implemented and the fixture for those features passes.
+
+## 9. Phased roadmap
+
+### Phase 0: Baseline and guardrails
+
+- Confirm the branch and commit baseline.
+- Keep all existing tests green.
+- Add a benchmark/solution-capture harness so both engines can be compared.
+- Add a parity test skeleton: same solutions, same count, no regressions.
+
+### Phase 1: Engine core and adapter
+
+- Add `SolverV2`, `DomainStore`, `Trail`, `ConstraintStore` and `ScopedConstraint`.
+- Add `PuzzleDefinitionAdapter` and expression, grid, distinct, ordering and puzzle-constraint
+  adapters.
+- Implement known-mapping propagation only.
+- Add `--engine=v2` to `bin/cross_number_v2.dart`.
+- Run on `simple_puzzle`, `abcd`, `all_square` and `asp`.
+- Compare propagation results with legacy.
+
+### Phase 2: Generic search for known mappings
+
+- Add MRV/degree search, propagation after each assignment, trail/undo and leaf validation.
+- Migrate all known-mapping puzzles.
+- Add parity and benchmark tests per puzzle.
+- Keep legacy as default until parity is proven.
+
+### Phase 3: Unknown mapping
+
+- Add `MappingSolver` and `ClueMapping`.
+- Reuse the existing mapping heuristics and `mappingFunction`.
+- Enable propagation after mapping assignments.
+- Migrate `allsquare`, `primania`, `sum_squares` and `splits`.
+
+### Phase 4: New constraints and hard puzzles
+
+- Add `TableConstraint`, `ReversePairConstraint` and scoped distinctness.
+- Migrate `One Sum`, `Snakes and Ladders` and the leaf-only puzzles.
+- Convert leaf-only checks into propagation where possible.
+- Keep `checkSolution` for validation only.
+
+### Phase 5: Default switch and cleanup
+
+- Run the full catalogue through v2 and compare solutions and counts.
+- Switch the CLI default to v2 once all migrated puzzles pass.
+- Keep legacy as `--engine=legacy` for a deprecation period.
+- Retire or adapt the standalone `lib/src/backtracking_solver.dart` model.
+- Update the documentation and remove the old engine when safe.
+
+## 10. Acceptance criteria
+
+- All existing tests pass with the legacy engine unchanged.
+- New engine unit tests pass for expressions, grid intersections, distinctness, ordering,
+  custom constraints and statistics.
+- Every migrated puzzle has a parity test: same solution(s) and same count.
+- The new engine returns solutions and statistics; it does not print unless requested.
+- No duplicate model, parser, evaluator or grid implementation.
+- `setAnswers` and `Expressable.checkAnswer` are preserved and restored after solving.
+- Legacy remains the default until every migrated puzzle passes.
+
+## 11. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| `Evaluator` reads mutable `PuzzleDefinition` domains | Use a trail and current domains; do not mutate during evaluation. |
+| `PuzzleConstraint` mutates domains directly | Wrap and sync before/after; a null scope means global. |
+| Unknown mapping is complex | Start with a two-level search and reuse the existing mapping helpers. |
+| Performance regression | Measure propagation and search separately; keep legacy as a fallback. |
+| Answer checks disabled during search | Restore `Expressable.checkAnswer` in a `finally` block. |
+| Leaf validation incomplete | Call `isSolutionValid()` and every `check()` at each leaf. |
+| New engine duplicates existing code | Adapter-only design; no second model. |
+
+## 12. First milestone
+
+Implement Phase 1 only:
+
+1. Create `lib/src/solver_v2/` with `SolverV2`, `DomainStore`, `Trail`, `ConstraintStore`,
+   `ScopedConstraint` and the adapter.
+2. Add `--engine=v2` to `bin/cross_number_v2.dart`.
+3. Run `simple_puzzle`, `abcd`, `all_square` and `asp` through v2 propagation and compare with
+   legacy.
+4. Add v2 unit tests for expression, grid, distinct, ordering and custom-constraint propagation.
+5. Keep the legacy solver untouched and default.
+
+This gives a small, testable, reversible step before adding search.
+
+## 13. Decisions
+
+- Confirm whether `SolverV2` is a separate class in `lib/src/solver_v2/` (recommended) or
+  `Solver` delegates internally behind a flag. Decision: Separate class
+- Confirm whether legacy stays the default until all puzzles pass, or v2 becomes the default
+  for known-mapping puzzles as soon as Phase 2 is green. Decision: when the necessary features are implemented and working, migrate puzzles
+- Confirm whether the stage fixtures are in the test tree (recommended) or also added as
+  catalogue puzzles. The recommendation is to keep them in the test tree. Decision: test tree
+
+## 14. Implementation status
+
+### Phase 1 complete
+
+- `lib/src/solver_v2/engine.dart`: `ScopedConstraint`, `V2Statistics`, `Trail`, `DomainStore`,
+  `ConstraintStore`, `EngineProblem`.
+- `lib/src/solver_v2/constraints.dart`: expression and expression-group propagation, clue-entry,
+  grid intersection, all-different, ordering and `PuzzleConstraintAdapter`.
+- `lib/src/solver_v2/adapter.dart`: `PuzzleDefinitionAdapter` mirroring the legacy constructor
+  setup.
+- `lib/src/solver_v2/solver_v2.dart`: `SolveOptions`, `SolverSolution`, `SolveResult`,
+  `SolverV2`.
+- `bin/cross_number_v2.dart`: `--engine=auto|legacy|v2`, with `auto` using v2 for `v2Puzzles`
+  and legacy otherwise.
+
+Tests:
+
+- `test/solver_v2/solver_v2_test.dart`: stage fixtures for expression, grid, distinct,
+  ordering and custom constraints, plus `Expressable.checkAnswer` restoration.
+- `test/solver_v2/target_puzzles_test.dart`: legacy/v2 domain parity for `simple_puzzle`,
+  `abcd`, `all_square` and `asp`, using `allowBacktracking: false` for the legacy side.
+
+Results:
+
+- `dart analyze bin lib test/solver_v2` reports no issues.
+- Full `dart test` passes: 144 tests, 4 skipped.
+- All four migrated puzzles solve with `--engine=v2`; entry and clue values match legacy.
+- `all_square` leaves `7A` and `19D` with two values and `asp` leaves none; this matches legacy,
+  which also regards them as valid final states.
+
+Known Phase 1 limits:
+
+- `Search` is not implemented. `SolveResult.searchUsed` and `searchComplete` are always false.
+- Unknown clue-to-entry mapping is not implemented; the migrated puzzles all have known mapping.
+- Multi-grid cross references and table/reverse-pair constraints are not yet covered by fixtures.
+
+### Next: Phase 2
+
+- Add `Search` (MRV/degree, trail undo, propagation after assignment, leaf validation).
+- Add `search_fixture.dart`.
+- Migrate the remaining known-mapping puzzles and add parity and benchmark tests.
