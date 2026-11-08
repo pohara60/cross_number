@@ -79,12 +79,17 @@ const v2Puzzles = <String>{
   'after_nicholas',
   'all_square',
   'asp',
+  'containing_pi',
   'increasing_prime',
   'mathematical_inspiration',
   'puzzle3',
   'relationship',
+  'snakes_and_ladders',
   'summingsquares',
+  'triples',
+  'twosquares',
   'wheels',
+  'yet_another_sudoku',
 };
 
 void main(List<String> arguments) {

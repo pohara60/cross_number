@@ -361,19 +361,23 @@ class EngineProblem {
   /// Validates a complete assignment. This is the leaf check for search and
   /// the final validation for the propagation-only phase.
   bool checkSolution() {
-    for (final constraint in constraints.constraints) {
-      if (!constraint.check(this)) return false;
-    }
-    if (!puzzle.isSolutionValid()) return false;
+    // Puzzle constraints often assume every entry is solved, so mirror the
+    // legacy order and stop before calling them on a partial state.
+    if (!puzzle.entries.values.every((entry) => entry.isSolved)) return false;
 
     // `PuzzleDefinition.isSolutionValid` only checks entries. A fixture or a
     // puzzle without entries would therefore look complete while its clues and
     // variables are still ambiguous.
     if (puzzle.entries.isEmpty) {
-      return puzzle.clues.values.every((clue) => clue.isSolved) &&
-          puzzle.variables.values.every((variable) => variable.isSolved);
+      final cluesSolved = puzzle.clues.values.every((clue) => clue.isSolved);
+      final variablesSolved = puzzle.variables.values.every((variable) => variable.isSolved);
+      if (!cluesSolved || !variablesSolved) return false;
     }
-    return true;
+
+    for (final constraint in constraints.constraints) {
+      if (!constraint.check(this)) return false;
+    }
+    return puzzle.isSolutionValid();
   }
 
   /// Runs a backtracking search over the current domains.

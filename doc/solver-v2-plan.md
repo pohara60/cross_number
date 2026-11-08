@@ -199,12 +199,17 @@ const v2Puzzles = <String>{
   'after_nicholas',
   'all_square',
   'asp',
+  'containing_pi',
   'increasing_prime',
   'mathematical_inspiration',
   'puzzle3',
   'relationship',
+  'snakes_and_ladders',
   'summingsquares',
+  'triples',
+  'twosquares',
   'wheels',
+  'yet_another_sudoku',
 };
 ```
 
@@ -384,16 +389,23 @@ Verified known-mapping parity against legacy on the first solution:
 |---|---|---|
 | `simple_puzzle`, `abcd`, `all_square`, `asp` | no | existing Phase 1 parity |
 | `after_nicholas` | no | 20/20 entries match |
+| `containing_pi` | yes | 20/20 entries match |
 | `increasing_prime` | yes | 19/19 entries match |
-| `puzzle3` | yes | 8/8 entries match |
-| `summingsquares` | yes | 8/8 entries match |
 | `mathematical_inspiration` | yes | 12/12 entries match |
+| `puzzle3` | yes | 8/8 entries match |
 | `relationship` | yes | 32/32 entries match |
+| `snakes_and_ladders` | yes | 17/17 entries match |
+| `summingsquares` | yes | 8/8 entries match |
+| `triples` | no | 36/36 entries match |
+| `twosquares` | no | 28/28 entries match |
 | `wheels` | no | 18/18 entries match |
+| `yet_another_sudoku` | yes | 32/32 entries match |
 
 `puzzle2` and `threes` have multiple valid solutions; their first solutions differ only in
 unconstrained or ambiguous values. They stay on legacy until exhaustive-solution parity is
-tested. `couples_differences` still takes too long in search and stays on legacy.
+tested. `onesumamuse` also has multiple valid final states. `couples_differences`,
+`elementary_number_theory`, `borderseries`, `thirty` and `die_another_day` still take too long
+in search and stay on legacy.
 
 ### Next: Phase 3
 

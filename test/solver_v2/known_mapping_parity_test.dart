@@ -4,22 +4,32 @@ import 'package:crossnumber/src/solver_v2/solver_v2.dart';
 import 'package:test/test.dart';
 
 import '../../puzzles/after_nicholas.dart';
+import '../../puzzles/containing_pi.dart';
 import '../../puzzles/increasing_prime.dart';
 import '../../puzzles/mathematical_inspiration.dart';
 import '../../puzzles/puzzle3.dart';
 import '../../puzzles/relationship.dart';
+import '../../puzzles/snakes_and_ladders.dart';
 import '../../puzzles/summingsquares.dart';
+import '../../puzzles/triples.dart';
+import '../../puzzles/twosquares.dart';
 import '../../puzzles/wheels.dart';
+import '../../puzzles/yet_another_sudoku.dart';
 
 void main() {
   group('SolverV2 known-mapping puzzle parity', () {
     _expectParity('after_nicholas', afterNicholas);
+    _expectParity('containing_pi', containing_pi);
     _expectParity('increasing_prime', increasingPrimes);
     _expectParity('mathematical_inspiration', mathematicalInspiration);
     _expectParity('puzzle3', puzzle3);
     _expectParity('relationship', relationship);
+    _expectParity('snakes_and_ladders', snakesAndLadders);
     _expectParity('summingsquares', summingsquares);
+    _expectParity('triples', triples);
+    _expectParity('twosquares', twosquares);
     _expectParity('wheels', wheels);
+    _expectParity('yet_another_sudoku', yetAnotherSudoku);
   });
 }
 
