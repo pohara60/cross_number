@@ -195,32 +195,107 @@ class ExpressionGroupConstraint extends ScopedConstraint {
   }
 }
 
-/// Propagates the link between a clue and the entry it is mapped to.
+/// Narrows [clue] and [entry] so that every remaining clue value maps to a
+/// remaining entry value.
+///
+/// A `null` [mappingFunction] means the clue value is the entry value.
+(bool consistent, bool updated) applyClueEntryMapping(
+  EngineProblem problem,
+  Clue clue,
+  Entry entry,
+  MappingFunction? mappingFunction,
+) {
+  final clueValues = clue.possibleValues;
+  if (clueValues == null) return (true, false);
+
+  final mappedClueValues = mappingFunction == null ? clueValues : clueValues.map(mappingFunction).toSet();
+
+  var updated = false;
+  final entryValues = entry.possibleValues;
+  if (entryValues == null) {
+    // The entry is not constrained yet. Initialise it from the clue, keeping
+    // only values with the entry's digit length.
+    final allowed = mappedClueValues.where((value) => value.toString().length == entry.length).toSet();
+    if (allowed.isEmpty) return (false, false);
+    updated = problem.domains.set(entry, allowed);
+  } else {
+    final allowed = mappedClueValues.where(entryValues.contains).toSet();
+    if (allowed.isEmpty) return (false, false);
+    updated = problem.domains.intersect(entry, allowed);
+  }
+  if (entry.possibleValues?.isEmpty ?? false) return (false, updated);
+
+  final entryAllowed = entry.possibleValues!;
+  final clueAllowed = mappingFunction == null
+      ? clueValues.where(entryAllowed.contains).toSet()
+      : clueValues.where((value) => entryAllowed.contains(mappingFunction(value))).toSet();
+  if (clueAllowed.isEmpty) return (false, updated);
+
+  updated = problem.domains.intersect(clue, clueAllowed) || updated;
+  if (clue.possibleValues?.isEmpty ?? false) return (false, updated);
+
+  return (true, updated);
+}
+
+/// Validates that a solved clue and entry agree under the mapping function.
+bool checkClueEntryMapping(Clue clue, Entry entry, MappingFunction? mappingFunction) {
+  final clueValues = clue.possibleValues;
+  final entryValues = entry.possibleValues;
+  if (clueValues == null || entryValues == null) return true;
+  if (clueValues.length != 1 || entryValues.length != 1) return true;
+  final mapped = mappingFunction == null ? clueValues.single : mappingFunction(clueValues.single);
+  return mapped == entryValues.single;
+}
+
+/// Propagates the link between a clue and a statically mapped entry.
 class ClueEntryConstraint extends ScopedConstraint {
   final Clue clue;
   final Entry entry;
+  final MappingFunction? mappingFunction;
   final Set<String> _scope;
 
-  ClueEntryConstraint(this.clue, this.entry) : _scope = {clue.id, entry.id};
+  ClueEntryConstraint(this.clue, this.entry, {this.mappingFunction}) : _scope = {clue.id, entry.id};
 
   @override
   Set<String> get scope => _scope;
 
   @override
+  (bool consistent, bool updated) propagate(EngineProblem problem) =>
+      applyClueEntryMapping(problem, clue, entry, mappingFunction);
+
+  @override
+  bool check(EngineProblem problem) => checkClueEntryMapping(clue, entry, mappingFunction);
+}
+
+/// Propagates a clue-to-entry link that is decided during the mapping search.
+///
+/// The constraint is inert unless [clue] is currently mapped to [entry]. The
+/// mapping solver installs one for every structurally compatible pair, so a
+/// mapping chosen in one branch propagates in both directions for the whole
+/// branch, including the inner value search.
+class ConditionalClueEntryConstraint extends ScopedConstraint {
+  final Clue clue;
+  final Entry entry;
+  final MappingFunction? mappingFunction;
+  final Set<String> _scope;
+
+  ConditionalClueEntryConstraint(this.clue, this.entry, this.mappingFunction) : _scope = {clue.id, entry.id};
+
+  @override
+  Set<String> get scope => _scope;
+
+  bool get _isMapped => clue.entry?.id == entry.id;
+
+  @override
   (bool consistent, bool updated) propagate(EngineProblem problem) {
-    final clueValues = clue.possibleValues;
-    if (clueValues == null) return (true, false);
+    if (!_isMapped) return (true, false);
+    return applyClueEntryMapping(problem, clue, entry, mappingFunction);
+  }
 
-    var updated = problem.domains.intersect(entry, clueValues);
-    if (entry.possibleValues?.isEmpty ?? false) return (false, updated);
-
-    final entryValues = entry.possibleValues;
-    if (entryValues == null) return (true, updated);
-
-    updated = problem.domains.intersect(clue, entryValues) || updated;
-    if (clue.possibleValues?.isEmpty ?? false) return (false, updated);
-
-    return (true, updated);
+  @override
+  bool check(EngineProblem problem) {
+    if (!_isMapped) return true;
+    return checkClueEntryMapping(clue, entry, mappingFunction);
   }
 }
 
@@ -315,6 +390,11 @@ class AllDifferentConstraint extends ScopedConstraint {
   final String description;
   final Set<String> _scope;
 
+  /// Domains above this size are left alone by the solved-values rule.
+  /// Removing a couple of values from a wide domain is not worth copying the
+  /// whole set on every propagation pass.
+  static const _largeDomainThreshold = 64;
+
   AllDifferentConstraint(this.expressables, this.description)
       : _scope = {for (final expressable in expressables) expressable.id};
 
@@ -368,6 +448,9 @@ class AllDifferentConstraint extends ScopedConstraint {
         for (final expressable in expressables) {
           if (!expressable.isNotSolved) continue;
           if (!expressable.possibleValues!.any(solvedValues.contains)) continue;
+          // Removing a handful of values from a very large domain is not worth
+          // copying the whole set during every propagation pass.
+          if (expressable.possibleValues!.length > _largeDomainThreshold) continue;
           final changed = problem.domains.removeAll(expressable, solvedValues);
           if (changed) {
             updated = true;
@@ -482,6 +565,7 @@ class PuzzleConstraintAdapter extends ScopedConstraint {
   @override
   bool check(EngineProblem problem) => constraint.checkSolution(problem.puzzle, trace: problem.tracer.trace);
 
+  @override
   void onBacktrackingStart(EngineProblem problem) {
     final ids = _ids(problem);
     final before = _snapshot(problem, ids);
@@ -492,11 +576,24 @@ class PuzzleConstraintAdapter extends ScopedConstraint {
   Set<String> _ids(EngineProblem problem) => _scope ?? problem.domains.ids.toSet();
 
   Map<String, Set<int>?> _snapshot(EngineProblem problem, Set<String> ids) => {
-        for (final id in ids)
-          id: problem.domains.lookup(id).possibleValues == null
-              ? null
-              : Set<int>.from(problem.domains.lookup(id).possibleValues!),
+        for (final id in ids) id: _snapshotDomain(problem.domains.lookup(id).possibleValues),
       };
+
+  /// Domains above this size are stored by reference rather than copied.
+  ///
+  /// The puzzle constraints that mutate domains in place operate on small
+  /// domains (the largest is the 900-value domain used by two-squares).
+  /// Domains larger than this are consistently replaced with a new set, so the
+  /// reference is enough to detect a change and the trail can copy the old set
+  /// only when the domain actually changed. Copying every large domain on every
+  /// propagation pass dominates the run time on puzzles with wide domains.
+  static const _copyThreshold = 2000;
+
+  static Set<int>? _snapshotDomain(Set<int>? values) {
+    if (values == null) return null;
+    if (values.length > _copyThreshold) return values;
+    return Set<int>.from(values);
+  }
 
   bool _sync(EngineProblem problem, Set<String> ids, Map<String, Set<int>?> before) {
     var changed = false;

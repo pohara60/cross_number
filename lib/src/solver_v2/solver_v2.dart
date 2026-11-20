@@ -4,6 +4,7 @@ import 'package:crossnumber/src/solver_tracer.dart';
 
 import 'adapter.dart';
 import 'engine.dart';
+import 'mapping.dart';
 
 /// Options for [SolverV2].
 class SolveOptions {
@@ -25,13 +26,25 @@ class SolverSolution {
   /// Every expressable that has a single value, keyed by expressable id.
   final Map<String, int> values;
 
-  const SolverSolution(this.values);
+  /// The clue-to-entry mapping for this solution, keyed by clue id.
+  ///
+  /// This is empty for puzzles whose clue-to-entry mapping is known in the
+  /// puzzle definition.
+  final Map<String, String> clueEntries;
+
+  const SolverSolution(this.values, {this.clueEntries = const {}});
 
   factory SolverSolution.fromPuzzle(PuzzleDefinition puzzle) {
-    return SolverSolution({
-      for (final expressable in puzzle.allExpressables)
-        if (expressable.isSolved) expressable.id: expressable.solution!,
-    });
+    return SolverSolution(
+      {
+        for (final expressable in puzzle.allExpressables)
+          if (expressable.isSolved) expressable.id: expressable.solution!,
+      },
+      clueEntries: {
+        for (final clue in puzzle.clues.values)
+          if (clue.entry != null) clue.id: clue.entry!.id,
+      },
+    );
   }
 
   @override
@@ -52,6 +65,9 @@ class SolveResult {
   /// True when search exhausted the tree rather than stopping early.
   final bool searchComplete;
 
+  /// True when this run searched for a clue-to-entry mapping.
+  final bool mappingUsed;
+
   /// Solutions found.
   final List<SolverSolution> solutions;
 
@@ -68,6 +84,7 @@ class SolveResult {
     required this.solved,
     required this.searchUsed,
     required this.searchComplete,
+    this.mappingUsed = false,
     required this.solutions,
     required this.domains,
     required this.statistics,
@@ -99,6 +116,12 @@ class SolverV2 {
   final SolverTracer tracer;
   final SolveOptions options;
   final V2Statistics statistics = V2Statistics();
+
+  /// Node cap for the first mapping strategy attempt. If entry priority cannot
+  /// find a solution within this many nodes, SolverV2 retries with clue
+  /// priority. The value is small enough to avoid long detours and large enough
+  /// for the puzzles that entry priority solves directly.
+  static const _entryPriorityNodeCap = 2000;
 
   EngineProblem? _problem;
 
@@ -154,12 +177,72 @@ class SolverV2 {
 
       var searchUsed = false;
       var searchComplete = false;
+      var mappingUsed = false;
       var solutions = <SolverSolution>[];
       String? reason;
+
+      final hasUnmappedClues = puzzle.clues.values.any((clue) => clue.entry == null);
 
       if (!consistent) {
         reason = 'Propagation found an inconsistency.';
         tracer.logSolve('SolverV2: propagation found an inconsistency.');
+      } else if (!puzzle.mappingIsKnown && hasUnmappedClues) {
+        // Unknown clue-to-entry mapping. The mapping search owns both the
+        // mapping and the value assignments, so it runs before the plain
+        // solution check even when propagation solved every entry.
+        mappingUsed = true;
+        tracer.logSolve('SolverV2: starting clue-to-entry mapping search.');
+
+        // Apply the puzzle's mapping-start hooks once. Both strategy attempts
+        // share the resulting state.
+        final startMark = problem.domains.trail.mark;
+        final startConsistent = problem.notifyBacktrackingStart();
+        final rootMark = problem.domains.trail.mark;
+
+        if (!startConsistent) {
+          problem.domains.undoTo(startMark);
+          reason = 'Mapping initialisation found an inconsistency.';
+          tracer.logSolve('SolverV2: mapping initialisation found an inconsistency.');
+        } else {
+          final accept = callback == null ? null : (MappingSolution _) => callback();
+
+          // Entry priority handles puzzles with more clues than entries, but it
+          // can wander when the clue domains are small. Fall back to clue
+          // priority when the first attempt reaches its node cap without a
+          // solution.
+          final nodeCap = options.stopAfterFirstSolution ? _entryPriorityNodeCap : null;
+          var outcome = MappingSolver(
+            problem,
+            strategy: MappingStrategy.entryPriority,
+            stopAfterFirst: options.stopAfterFirstSolution,
+            accept: accept,
+            maxNodes: nodeCap,
+            notifyStart: false,
+          ).solve();
+
+          if (outcome.solutions.isEmpty && outcome.nodeLimitReached) {
+            problem.domains.undoTo(rootMark);
+            tracer.logSolve('SolverV2: entry-priority cap reached, retrying with clue priority.');
+            outcome = MappingSolver(
+              problem,
+              strategy: MappingStrategy.cluePriority,
+              stopAfterFirst: options.stopAfterFirstSolution,
+              accept: accept,
+              notifyStart: false,
+            ).solve();
+          }
+
+          searchComplete = outcome.complete;
+          solutions = [
+            for (final mapping in outcome.solutions) SolverSolution(mapping.values, clueEntries: mapping.clueEntries),
+          ];
+          if (solutions.isEmpty) {
+            reason = 'Mapping search exhausted all branches without finding a solution.';
+            tracer.logSolve('SolverV2: mapping search found no solution.');
+          } else {
+            tracer.logSolve('SolverV2: mapping search found ${solutions.length} solution(s).');
+          }
+        }
       } else if (problem.checkSolution()) {
         statistics.solutionsFound = 1;
         solutions = [SolverSolution.fromPuzzle(puzzle)];
@@ -186,11 +269,14 @@ class SolverV2 {
         tracer.logSolve('SolverV2: propagation finished but the puzzle is not solved.');
       }
 
+      searchUsed = searchUsed || statistics.backtrackingUsed;
+
       return SolveResult(
         consistent: consistent,
         solved: solutions.isNotEmpty,
         searchUsed: searchUsed,
         searchComplete: searchComplete,
+        mappingUsed: mappingUsed,
         solutions: solutions,
         domains: problem.domainSnapshot(),
         statistics: statistics,

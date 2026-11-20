@@ -26,6 +26,10 @@ abstract class ScopedConstraint {
   (bool consistent, bool updated) propagate(EngineProblem problem);
 
   bool check(EngineProblem problem) => true;
+
+  /// Called once when a mapping search starts. Puzzle constraints use this to
+  /// apply rules that only make sense after the initial propagation pass.
+  void onBacktrackingStart(EngineProblem problem) {}
 }
 
 /// Statistics specific to the SolverV2 engine.
@@ -112,6 +116,10 @@ class DomainStore {
   final Map<String, Expressable> _byId = {};
   final Map<String, int> _revisions = {};
 
+  /// Bumped on every domain change and every undo. Constraints with a `null`
+  /// scope use it to decide whether they need to run again.
+  int globalRevision = 0;
+
   DomainStore(this.puzzle, this.statistics, this.trail) {
     // Match PuzzleDefinition.getExpressable: variables, then clues, then
     // entries when an id is ambiguous.
@@ -164,6 +172,7 @@ class DomainStore {
 
   void _bump(String id) {
     _revisions[id] = revision(id) + 1;
+    globalRevision++;
   }
 
   /// Replaces [expressable]'s domain. Returns true when the domain changed.
@@ -255,6 +264,7 @@ class ConstraintStore {
   final List<ScopedConstraint> constraints = [];
   final Map<String, List<ScopedConstraint>> _byId = {};
   final Map<ScopedConstraint, Map<String, int>> _seenRevisions = {};
+  final Map<ScopedConstraint, int> _seenGlobal = {};
 
   void add(ScopedConstraint constraint) {
     constraints.add(constraint);
@@ -276,7 +286,11 @@ class ConstraintStore {
   /// True when the constraint has never run or one of its inputs changed.
   bool shouldRun(ScopedConstraint constraint, DomainStore domains) {
     final scope = constraint.scope;
-    if (scope == null) return true;
+    if (scope == null) {
+      // A null scope means "may read anything", so run it after any change but
+      // not repeatedly within an unchanged propagation pass.
+      return _seenGlobal[constraint] != domains.globalRevision;
+    }
     final seen = _seenRevisions[constraint];
     if (seen == null) return true;
     for (final id in scope) {
@@ -290,7 +304,10 @@ class ConstraintStore {
   /// another run, which is what a fixed point needs.
   void markSeen(ScopedConstraint constraint, DomainStore domains) {
     final scope = constraint.scope;
-    if (scope == null) return;
+    if (scope == null) {
+      _seenGlobal[constraint] = domains.globalRevision;
+      return;
+    }
     _seenRevisions[constraint] = {
       for (final id in scope) id: domains.revision(id),
     };
@@ -325,6 +342,15 @@ class EngineProblem {
     for (final constraint in constraints.constraints) {
       constraint.initialise(this);
     }
+  }
+
+  /// Notifies constraints that a mapping search is starting and propagates any
+  /// domains they changed.
+  bool notifyBacktrackingStart() {
+    for (final constraint in constraints.constraints) {
+      constraint.onBacktrackingStart(this);
+    }
+    return propagate();
   }
 
   /// Runs propagation to a fixed point.

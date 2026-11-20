@@ -97,8 +97,37 @@ class PuzzleDefinitionAdapter {
       if (clueId == null) continue;
       final clue = puzzle.clues[clueId];
       if (clue == null) continue;
-      store.add(ClueEntryConstraint(clue, entry));
+      store.add(ClueEntryConstraint(clue, entry, mappingFunction: puzzle.mappingFunction));
     }
+
+    if (puzzle.mappingIsKnown) return;
+
+    // The clue-to-entry link is decided during the mapping search. Install a
+    // conditional link for every structurally compatible pair so the chosen
+    // mapping keeps propagating during the branch and the inner value search.
+    final clues = puzzle.clues.values.where((clue) => clue.entry == null).toList();
+    for (final entry in puzzle.entries.values) {
+      if (entry.clueId != null) continue;
+      for (final clue in clues) {
+        if (!_structurallyCompatible(clue, entry)) continue;
+        store.add(ConditionalClueEntryConstraint(clue, entry, puzzle.mappingFunction));
+      }
+    }
+  }
+
+  /// The orientation and length filter that the mapping search also applies.
+  static bool _structurallyCompatible(Clue clue, Entry entry) {
+    final matchAcross = clue.id.startsWith('A') || clue.id.endsWith('A');
+    final matchDown = clue.id.startsWith('D') || clue.id.endsWith('D');
+    final allowAcross = matchAcross || (!matchAcross && !matchDown);
+    final allowDown = matchDown || (!matchAcross && !matchDown);
+
+    final orientationMatches = (allowAcross && entry.orientation == EntryOrientation.across) ||
+        (allowDown && entry.orientation == EntryOrientation.down);
+    if (!orientationMatches) return false;
+
+    if (clue.length != null && clue.length != entry.length) return false;
+    return true;
   }
 
   void _addGridConstraints(ConstraintStore store) {

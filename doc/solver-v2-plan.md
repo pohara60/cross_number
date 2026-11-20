@@ -152,6 +152,25 @@ abstract class ScopedConstraint {
 - Run propagation after each clue-to-entry assignment.
 - First version: a two-level search, mapping outer and value inner. Unify later if needed.
 
+Implemented in `mapping.dart` as `MappingSolver`:
+
+- Two strategies. `entryPriority` assigns entries in grid-intersection order and can leave
+  surplus clues unmapped, which is required when a puzzle has more clues than entries
+  (`allsquare`). `cluePriority` chooses the clue with the smallest value domain first and requires
+  every clue to be mapped.
+- `SolverV2` tries entry priority first with a node cap (`_entryPriorityNodeCap`). If the cap is
+  reached without a solution, it discards the branch and retries with clue priority.
+- The mapping solver sets `clue.entry` and `entry.clueId`, and the adapter installs a
+  `ConditionalClueEntryConstraint` for every structurally compatible pair. The constraint is inert
+  unless the pair is the current mapping, so a chosen mapping keeps propagating in both directions
+  during the branch and the inner value search.
+- Small clue domains are tried value by value. Domains above `_structuralThreshold` are narrowed
+  structurally instead: the mapped clue values are intersected with the entry domain, set on both,
+  and propagated once. This is required for `splits`-style clues with thousands of values.
+- `mappingFunction` is applied when comparing clue values with entry values.
+- A failed branch restores the trail and the clue/entry links; the mapping search reuses the
+  `onBacktrackingStart` state prepared by `SolverV2`.
+
 ### Statistics
 
 - Reuse `SolverStatistics`.
@@ -198,13 +217,16 @@ const v2Puzzles = <String>{
   'abcd',
   'after_nicholas',
   'all_square',
+  'allsquare',
   'asp',
   'containing_pi',
   'increasing_prime',
   'mathematical_inspiration',
+  'primania',
   'puzzle3',
   'relationship',
   'snakes_and_ladders',
+  'sum_squares',
   'summingsquares',
   'triples',
   'twosquares',
@@ -407,9 +429,55 @@ tested. `onesumamuse` also has multiple valid final states. `couples_differences
 `elementary_number_theory`, `borderseries`, `thirty` and `die_another_day` still take too long
 in search and stay on legacy.
 
-### Next: Phase 3
+### Phase 3 complete: unknown mapping
 
-- Add `MappingSolver` and `ClueMapping` for unknown mappings.
-- Reuse `getPossibleEntriesForClues`, `getPossibleCluesForEntries` and `mappingFunction`.
-- Enable propagation after mapping assignments.
-- Migrate `allsquare`, `primania`, `sum_squares` and `splits`.
+- `lib/src/solver_v2/mapping.dart`: `MappingSolver`, `MappingStrategy`, `MappingSolution` and
+  `MappingOutcome`, with entry-priority and clue-priority search, node caps, structural narrowing
+  for wide domains and mapping statistics.- `lib/src/solver_v2/constraints.dart`: `ConditionalClueEntryConstraint` scoped to a clue/entry
+  pair; it only applies while the pair is the current mapping. `ClueEntryConstraint` now takes the
+  puzzle `mappingFunction` and validates the link at a leaf.
+- `lib/src/solver_v2/adapter.dart`: installs conditional links for every structurally compatible
+  pair when the mapping is unknown.
+- `lib/src/solver_v2/solver_v2.dart`: `SolverV2.solve` runs the mapping branch before the plain
+  solution check, applies the puzzle's `onBacktrackingStart` hooks once, and reports
+  `mappingUsed`, `SolverSolution.clueEntries` and `MappingOutcome`.
+- `SolveResult.mappingUsed` distinguishes mapping runs from plain search runs.
+
+Performance work that the wide domains made necessary:
+
+- `DomainStore.globalRevision` lets a `null`-scope puzzle constraint run once per domain change
+  rather than on every propagation pass.
+- `PuzzleConstraintAdapter` stores domains above 2000 values by reference instead of copying them
+  on every call; `AllDifferentConstraint` only removes solved values from domains of at most 64
+  values.
+- Mapping branches that change neither domain skip the redundant propagation pass.
+
+Tests:
+
+- `test/solver_v2/fixtures/mapping_fixture.dart`: unique mapping, ambiguous mapping, mapping
+  function and surplus clues.
+- `test/solver_v2/mapping_test.dart`: unique/ambiguous mapping, `mappingFunction`, partial
+  entry-priority mapping, exhaustive counting, callback stopping, trail restoration and the node
+  cap.
+- `test/solver_v2/unknown_mapping_parity_test.dart`:
+  - `allsquare` matches legacy entry by entry;
+  - `sum_squares` and `primania` match the published answers, because legacy does not finish them
+    in reasonable time.
+
+Migrated in this phase: `allsquare`, `primania`, `sum_squares`.
+
+Verified run times with `--engine=v2`: `allsquare` ~0.5 s (entry priority), `sum_squares` ~0.2 s
+(entry priority), `primania` ~4 s (entry-priority cap, then clue priority).
+
+`splits` stays on legacy. Its clue domains are mostly one or two values but `X` and `Y` have 5817
+and 81142 values, and both mapping orders still explore tens of thousands of mappings before a
+solution. The legacy engine also exceeds five minutes on it.
+
+### Next: Phase 4
+
+- Add fixtures and parity for multi-grid cross references (stage 8).
+- Add fixtures and parity for table and reverse-pair constraints (stage 9).
+- Revisit `splits` once the mapping search can defer wide-domain values without exploring every
+  mapping.
+- Re-test the slow legacy puzzles (`couples_differences`, `elementary_number_theory`,
+  `borderseries`, `thirty`, `die_another_day`) after the wide-domain performance work.
