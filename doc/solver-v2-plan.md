@@ -443,7 +443,8 @@ legacy. `couples_differences`, `elementary_number_theory`, `borderseries`, `thir
 
 - `lib/src/solver_v2/mapping.dart`: `MappingSolver`, `MappingStrategy`, `MappingSolution` and
   `MappingOutcome`, with entry-priority and clue-priority search, node caps, structural narrowing
-  for wide domains and mapping statistics.- `lib/src/solver_v2/constraints.dart`: `ConditionalClueEntryConstraint` scoped to a clue/entry
+  for wide domains and mapping statistics.
+- `lib/src/solver_v2/constraints.dart`: `ConditionalClueEntryConstraint` scoped to a clue/entry
   pair; it only applies while the pair is the current mapping. `ClueEntryConstraint` now takes the
   puzzle `mappingFunction` and validates the link at a leaf.
 - `lib/src/solver_v2/adapter.dart`: installs conditional links for every structurally compatible
