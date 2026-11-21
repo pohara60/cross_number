@@ -493,6 +493,15 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     }
     var rightMin = type == TokenType.MINUS ? -max : min;
     var rightMax = type == TokenType.MINUS ? -min : max;
+    if (type == TokenType.REVERSE) {
+      // The operand is not bounded by the owner's current range: a 3-digit
+      // owner narrowed to {821} still has to search 3-digit operands for 128.
+      // Widen to the operand's digit range and let the caller's min/max filter
+      // the reversed results.
+      final digits = max.floor().abs().toString().length;
+      rightMin = 0;
+      rightMax = pow(10, digits).toInt() - 1;
+    }
     final rightValues = _evaluateWithPinnedVariables(expression.right, min: rightMin, max: rightMax);
     final results = <EvaluationResult>{};
     for (final rightResult in rightValues) {

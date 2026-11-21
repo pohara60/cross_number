@@ -145,6 +145,12 @@ abstract class ScopedConstraint {
 - **Puzzle constraints**: `PuzzleConstraintAdapter` calls `initialise`, `propagate`,
   `enforceDistinct`, `checkSolution` and `onBacktrackingStart`. A null scope means global.
 
+Table-like and reverse-pair rules do not need separate constraint classes in this model. The
+reverse of a value is the `'` unary operator, and a look-up table is a registered monadic or
+polyadic function; both are `ExpressionConstraint`s and are handled by expression propagation.
+`KnownGridDigitsConstraint` is the reusable table-driven grid constraint and is adapted like any
+other `PuzzleConstraint`.
+
 ### Mapping
 
 - `ClueMapping` carries `isKnown`, `transform`, `orderedClueIds` and `allowedEntries`.
@@ -193,7 +199,7 @@ catalogue puzzles. They are not added to the CLI `puzzleMap`.
 | 6 | `mapping_fixture.dart` | Unknown mapping, `mappingFunction`, mapping order, mapping propagation |
 | 7 | `custom_constraint_fixture.dart` | `PuzzleConstraint` lifecycle, scope skipping, leaf check, propagation |
 | 8 | `multigrid_fixture.dart` | Two grids, cross-grid references, both directions |
-| 9 | `table_fixture.dart` | Table and reverse-pair constraints |
+| 9 | `reverse_table_fixture.dart` | Registered look-up function, reverse operator; `table_constraint_test.dart` covers `KnownGridDigitsConstraint` |
 
 Each fixture is a small `PuzzleDefinition` with:
 
@@ -223,11 +229,13 @@ const v2Puzzles = <String>{
   'increasing_prime',
   'mathematical_inspiration',
   'primania',
+  'puzzle2',
   'puzzle3',
   'relationship',
   'snakes_and_ladders',
   'sum_squares',
   'summingsquares',
+  'threes',
   'triples',
   'twosquares',
   'wheels',
@@ -287,8 +295,11 @@ are implemented and the fixture for those features passes.
 
 ### Phase 4: New constraints and hard puzzles
 
-- Add `TableConstraint`, `ReversePairConstraint` and scoped distinctness.
-- Migrate `One Sum`, `Snakes and Ladders` and the leaf-only puzzles.
+- Add multi-grid fixtures and cross-grid propagation coverage (stage 8).
+- Add reverse-operator and table coverage (stage 9). The model expresses the reverse pair
+  with the `'` operator and the look-up table with a registered polyadic function;
+  `KnownGridDigitsConstraint` is the reusable table-driven grid constraint.
+- Migrate the leaf-only puzzles that pass parity.
 - Convert leaf-only checks into propagation where possible.
 - Keep `checkSolution` for validation only.
 
@@ -423,11 +434,10 @@ Verified known-mapping parity against legacy on the first solution:
 | `wheels` | no | 18/18 entries match |
 | `yet_another_sudoku` | yes | 32/32 entries match |
 
-`puzzle2` and `threes` have multiple valid solutions; their first solutions differ only in
-unconstrained or ambiguous values. They stay on legacy until exhaustive-solution parity is
-tested. `onesumamuse` also has multiple valid final states. `couples_differences`,
-`elementary_number_theory`, `borderseries`, `thirty` and `die_another_day` still take too long
-in search and stay on legacy.
+`puzzle2` and `threes` have multiple valid solutions. Phase 4 adds exhaustive-solution parity for
+both, so they are migrated. `onesumamuse` also has multiple valid final states and stays on
+legacy. `couples_differences`, `elementary_number_theory`, `borderseries`, `thirty` and
+`die_another_day` still take too long in search and stay on legacy.
 
 ### Phase 3 complete: unknown mapping
 
@@ -481,3 +491,50 @@ solution. The legacy engine also exceeds five minutes on it.
   mapping.
 - Re-test the slow legacy puzzles (`couples_differences`, `elementary_number_theory`,
   `borderseries`, `thirty`, `die_another_day`) after the wide-domain performance work.
+
+### Phase 4 complete: multi-grid and table coverage
+
+Features:
+
+- Multi-grid cross references already worked in the shared model and evaluator. Phase 4 adds
+  stage 8 coverage and checks that both directions of a cross-grid reference propagate.
+- The reverse operator (`'`) and registered look-up functions are ordinary
+  `ExpressionConstraint`s, and `KnownGridDigitsConstraint` is the reusable table-driven grid
+  constraint. No new constraint classes were needed.
+- Fixed the shared evaluator's reverse bound. `'X` used to evaluate `X` over the owner's current
+  min/max, so once the owner narrowed to `{821}` the operand was also restricted to 821 and the
+  expression became empty. The operand is now searched over its digit range and the reversed
+  results are filtered by the owner's range. Legacy output is unchanged.
+
+Tests:
+
+- `test/solver_v2/fixtures/multigrid_fixture.dart` and `test/solver_v2/multigrid_test.dart`:
+  cross-grid propagation, the disabled-constraint case and the solution count.
+- `test/solver_v2/fixtures/reverse_table_fixture.dart`: a registered look-up function and the
+  reverse operator, plus the disabled-constraint case.
+- `test/solver_v2/table_constraint_test.dart`: `KnownGridDigitsConstraint` pruning, wildcards,
+  contradictions and leaf validation.
+- `test/evaluator_test.dart`: regression test for the reverse operand range.
+- `test/solver_v2/multi_solution_parity_test.dart`: exhaustive entry-set parity for `puzzle2`
+  (8 solutions) and `threes` (7480 solutions).
+
+Migrated in this phase: `puzzle2`, `threes`, completing the Phase 2 multi-solution backlog.
+
+Remaining on legacy:
+
+- `thirty`: propagation alone takes about 9.5 s and leaves 20 entries unresolved; the custom
+  fifteen-pairs constraint dominates every pass, and search does not finish. Its legacy test is
+  disabled too.
+- `die_another_day`: propagation takes about 0.8 s but search does not finish in two minutes.
+  Its legacy test is disabled too.
+- `onesumamuse`: v2 finds a valid solution in about 14 s, but exhaustive enumeration for parity
+  does not finish in a reasonable time, and the puzzle has multiple final states.
+- `splits`: unchanged from Phase 3.
+- `borderseries`, `couples_differences`, `elementary_number_theory`: no legacy test and no
+  verified expected solution, so they are not migration targets yet.
+
+### Next: Phase 5
+
+- Run the full catalogue through v2 and compare solutions and counts.
+- Switch the CLI default to v2 for the migrated set.
+- Add performance work for the remaining slow puzzles if they are to be migrated.

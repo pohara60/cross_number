@@ -400,6 +400,31 @@ void main() {
 
       expect(results.map((result) => result.value), unorderedEquals([3, 4]));
     });
+    test('evaluates REVERSE against the operand digit range', () {
+      final puzzle = PuzzleDefinition(
+        name: 'test',
+        grids: {},
+        entries: {},
+        clues: {},
+        variables: {
+          'A': Variable('A', {128}),
+        },
+      );
+      final expression = Parser("'A").parse();
+      final evaluator = Evaluator(puzzle);
+
+      // A 3-digit owner narrowed to {821} must still find the operand 128.
+      final narrowed = evaluator.evaluateExpression(expression, ['A'], min: 821, max: 821);
+      expect(narrowed.map((result) => result.value), [821]);
+
+      // The wide range finds the same result.
+      final wide = evaluator.evaluateExpression(expression, ['A'], min: 100, max: 999);
+      expect(wide.map((result) => result.value), [821]);
+
+      // A reversed value outside the owner range is still rejected.
+      final rejected = evaluator.evaluateExpression(expression, ['A'], min: 800, max: 820);
+      expect(rejected, isEmpty);
+    });
   });
 }
 
