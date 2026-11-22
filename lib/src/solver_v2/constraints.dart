@@ -108,8 +108,17 @@ class ExpressionGroupConstraint extends ScopedConstraint {
   @override
   Set<String> get scope => _scope;
 
+  /// Above this many variable combinations the joint solve is not worth its
+  /// cost. The group falls back to propagating each member independently, which
+  /// loses correlation but still prunes every member.
+  static const _maxGroupCombinations = 200000;
+
   @override
   (bool consistent, bool updated) propagate(EngineProblem problem) {
+    if (_combinationCount(problem) > _maxGroupCombinations) {
+      return _propagateIndividually(problem);
+    }
+
     final combinations = <Map<String, int>>[];
     try {
       final consistent = _solve(problem, expressables, const {}, combinations);
@@ -119,7 +128,7 @@ class ExpressionGroupConstraint extends ScopedConstraint {
       // solver stops propagation here and falls back to search. Leaving the
       // group untouched lets the scoped engine continue with other constraints
       // and retry once the group's inputs change.
-      return (true, false);
+      return _propagateIndividually(problem);
     }
 
     if (combinations.isEmpty) return (true, false);
@@ -150,6 +159,30 @@ class ExpressionGroupConstraint extends ScopedConstraint {
       }
     }
 
+    return (true, updated);
+  }
+
+  /// The size of the variable cross product, capped once it exceeds the limit.
+  int _combinationCount(EngineProblem problem) {
+    var count = 1;
+    for (final name in _variables) {
+      final values = problem.domains.lookup(name).possibleValues;
+      if (values == null) return _maxGroupCombinations + 1;
+      if (values.isEmpty) return _maxGroupCombinations + 1;
+      count *= values.length;
+      if (count > _maxGroupCombinations) return count;
+    }
+    return count;
+  }
+
+  /// Propagates each member on its own when the joint solve is too large.
+  (bool consistent, bool updated) _propagateIndividually(EngineProblem problem) {
+    var updated = false;
+    for (final expressable in expressables) {
+      final (consistent, memberUpdated) = ExpressionPropagationConstraint._propagate(problem, expressable);
+      if (!consistent) return (false, true);
+      updated = updated || memberUpdated;
+    }
     return (true, updated);
   }
 

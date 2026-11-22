@@ -81,6 +81,7 @@ const v2Puzzles = <String>{
   'allsquare',
   'asp',
   'containing_pi',
+  'elementary_number_theory',
   'increasing_prime',
   'mathematical_inspiration',
   'primania',

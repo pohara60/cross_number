@@ -400,6 +400,17 @@ void main() {
 
       expect(results.map((result) => result.value), unorderedEquals([3, 4]));
     });
+    test('restricts a root NOT to the previous results', () {
+      final clue = Clue('C', [ExpressionConstraint('NOT 11')]);
+      final puzzle = PuzzleDefinition(name: 'test', grids: {}, entries: {}, clues: {'C': clue}, variables: {});
+
+      final results = Evaluator(puzzle).evaluate(clue, min: 10, max: 12, previousResults: {10, 11});
+
+      // The complement is taken inside the owner's remaining values, so 12 is
+      // not reintroduced.
+      expect(results.map((result) => result.value), equals([10]));
+    });
+
     test('evaluates REVERSE against the operand digit range', () {
       final puzzle = PuzzleDefinition(
         name: 'test',

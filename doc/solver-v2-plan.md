@@ -226,6 +226,7 @@ const v2Puzzles = <String>{
   'allsquare',
   'asp',
   'containing_pi',
+  'elementary_number_theory',
   'increasing_prime',
   'mathematical_inspiration',
   'primania',
@@ -521,6 +522,42 @@ Tests:
 
 Migrated in this phase: `puzzle2`, `threes`, completing the Phase 2 multi-solution backlog.
 
+### Phase 4 follow-up: expression performance and published answers
+
+The answers added to `borderseries`, `couples_differences` and `elementary_number_theory` made
+it possible to check the published solutions. `elementary_number_theory` now solves; the other
+two still need a more efficient expression evaluator.
+
+Shared evaluator and generator fixes:
+
+- A root `NOT` now takes its candidates from the owner's remaining domain instead of the whole
+  `min`..`max` range. Without this, five-digit statement entries enumerated 90 000 values per
+  negated statement.
+- A negated generator is evaluated by membership (`contains`) instead of materialising the
+  generator's value list.
+- `CachedGenerator` tracks the largest requested bound separately from its last generated value.
+  Sparse generators (sums/products of two primes) were re-extending on every lookup because their
+  largest value is below the requested maximum.
+- The two-prime generators deduplicate their results in a set before sorting. They previously
+  added one entry per prime pair, which produced tens of millions of duplicates.
+- The `limit` monadic heuristic now widens the operand range to the owner's maximum. `digitsum`
+  on a five-digit entry was capped at 10 000 and returned no values.
+- Self-referencing expressions prefer the candidate search. `@ IF @ % 4 = 1` otherwise
+  cross-producted the condition and value (billions of pairs).
+- `ExpressionGroupConstraint` falls back to per-member propagation when its variable cross
+  product exceeds 200 000. Grouped comparisons such as `A11 < D3` no longer enumerate every
+  valid pair.
+
+Result: `elementary_number_theory` solves by propagation alone in about 1.2 s and is migrated.
+`test/solver_v2/expected_answers_test.dart` checks it against the published entry answers. The
+same test records the expected answers for `borderseries` and `couples_differences` but skips
+them:
+
+- `borderseries`: the four-term `$isSquare(A1+A11+D3+D6)` constraint exceeds the evaluator's
+  combination cap, so the main pruning rule never runs and search does not finish in 60 s.
+- `couples_differences`: `isDivisibleNine(A9-D6) = #triangular` evaluates 4-digit subtraction
+  over the full cross product (about 81 million pairs) on every pass.
+
 Remaining on legacy:
 
 - `thirty`: propagation alone takes about 9.5 s and leaves 20 entries unresolved; the custom
@@ -531,11 +568,12 @@ Remaining on legacy:
 - `onesumamuse`: v2 finds a valid solution in about 14 s, but exhaustive enumeration for parity
   does not finish in a reasonable time, and the puzzle has multiple final states.
 - `splits`: unchanged from Phase 3.
-- `borderseries`, `couples_differences`, `elementary_number_theory`: no legacy test and no
-  verified expected solution, so they are not migration targets yet.
+- `borderseries`, `couples_differences`: expected answers are recorded; both need a
+  range-aware expression evaluation that avoids full cross products.
 
 ### Next: Phase 5
 
 - Run the full catalogue through v2 and compare solutions and counts.
 - Switch the CLI default to v2 for the migrated set.
+- Add range-aware expression evaluation to unlock `borderseries` and `couples_differences`.
 - Add performance work for the remaining slow puzzles if they are to be migrated.

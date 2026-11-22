@@ -25,6 +25,13 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
   String? _selfReferenceId;
   Set<int>? _selfValues;
 
+  /// Candidate values for a root `NOT` expression.
+  ///
+  /// A root `NOT` only has to consider values that the owner can still take.
+  /// Without this, every pass enumerates the whole `min`..`max` range even when
+  /// the domain has narrowed to a handful of values.
+  Set<int>? _notUniverse;
+
   // The minimum and maximum result values for the evaluation
   num? minResult;
   num? maxResult;
@@ -40,7 +47,8 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
       ..maxResult = maxResult
       ..knownResults = knownResults
       .._selfReferenceId = _selfReferenceId
-      .._selfValues = _selfValues;
+      .._selfValues = _selfValues
+      .._notUniverse = _notUniverse;
   }
 
   /// Evaluates the given [expressable] and returns a list of [EvaluationFinalResult]
@@ -54,12 +62,19 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     for (var i = 0; i < expressable.expressionTrees.length; i++) {
       final expression = expressable.expressionTrees[i];
       final variables = expressable.variableLists[i];
+      // A root NOT only needs to consider the owner's remaining values.
+      _notUniverse =
+          expression is UnaryExpression && expression.operator.type == TokenType.NOT ? previousResults : null;
       try {
         final selfReferences = variables.contains(expressable.id);
         final candidates = haveResults
             ? _candidatesForExpression(results, variables, selfReferences)
             : _initialCandidates(previousResults, selfReferences);
-        final useCandidates = candidates.isNotEmpty && _candidateSearchIsSmaller(variables, candidates);
+        final useCandidates = candidates.isNotEmpty &&
+            // Pinning a self-reference avoids the condition/value cross product
+            // in IF expressions such as `@ IF @ % 4 = 1`, which is otherwise
+            // quadratic in the domain size.
+            (selfReferences || _candidateSearchIsSmaller(variables, candidates));
         final expressionResults = _evaluateExpressionWithCandidates(
           expression,
           variables,
@@ -480,12 +495,28 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
   List<EvaluationResult> visitUnaryExpression(UnaryExpression expression, {required num min, required num max}) {
     var type = expression.operator.type;
     if (type == TokenType.NOT) {
-      final operandValues = _evaluateWithPinnedVariables(expression.right, min: min, max: max);
-      final excludedValues = operandValues.map((result) => result.value).toSet();
       final candidateValues = _selfValues ??
+          _notUniverse ??
           {
             for (var value = min.ceil(); value <= max.floor(); value++) value,
           };
+
+      // A negated generator only needs membership tests. Evaluating the
+      // generator first would materialise its whole value list, which is very
+      // expensive for five-digit entries.
+      final operand = _unwrapGrouping(expression.right);
+      if (operand is GeneratorExpression) {
+        final excluded = _generatorValues(operand, max);
+        if (excluded != null) {
+          return [
+            for (var value in candidateValues)
+              if (!excluded(value)) EvaluationResult(value, {})
+          ];
+        }
+      }
+
+      final operandValues = _evaluateWithPinnedVariables(expression.right, min: min, max: max);
+      final excludedValues = operandValues.map((result) => result.value).toSet();
       return [
         for (var value in candidateValues)
           if (!excludedValues.contains(value)) EvaluationResult(value, {})
@@ -554,7 +585,12 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     if (maxOp == MonadicMaxOp.double) {
       fmax = max * 2;
     } else if (maxOp == MonadicMaxOp.limit) {
-      fmax = arbitraryLimit;
+      // `limit` functions can read values beyond the caller's range, so use the
+      // widest known bound: the caller's max, the owner's max, or the old
+      // arbitrary cap.
+      fmax = max;
+      if (maxResult != null && maxResult! > fmax) fmax = maxResult!;
+      if (fmax < arbitraryLimit) fmax = arbitraryLimit;
     } else if (maxOp == MonadicMaxOp.square) {
       fmax = maxResult! * maxResult!;
     } else if (maxOp == MonadicMaxOp.cube) {
@@ -640,6 +676,32 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
       return results;
     }
     throw EvaluatorException('Unknown Polyadic function: ${expression.operator.lexeme}');
+  }
+
+  /// Removes any grouping nodes so `NOT (#prime)` sees the generator.
+  static Expression _unwrapGrouping(Expression expression) {
+    var current = expression;
+    while (current is GroupingExpression) {
+      current = current.expression;
+    }
+    return current;
+  }
+
+  /// A membership test for a generator operand of a `NOT`, when one is
+  /// available without materialising the generator's value list.
+  bool Function(int)? _generatorValues(GeneratorExpression expression, num max) {
+    if (expression.name == 'result') {
+      final known = knownResults;
+      if (known == null) return null;
+      final excluded = known.toSet();
+      return excluded.contains;
+    }
+    final generator = _generatorRegistry.get(expression.name);
+    if (generator is CachedGenerator) {
+      generator.ensureExtended(max.floor());
+      return generator.contains;
+    }
+    return null;
   }
 
   int? tooManyCombinations(List<String> unpinnedVariables) {
