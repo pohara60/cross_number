@@ -131,8 +131,20 @@ PuzzleDefinition borderseries() {
 }
 
 void setAnswers(PuzzleDefinition puzzle) {
-  // puzzle.clues['1D']!.answer = 11;
-  // puzzle.entries['D1']!.answer = 11;
+  puzzle.entries['A1']!.answer = 114;
+  puzzle.entries['A3']!.answer = 153;
+  puzzle.entries['A5']!.answer = 81;
+  puzzle.entries['A7']!.answer = 576;
+  puzzle.entries['A8']!.answer = 43;
+  puzzle.entries['A9']!.answer = 624;
+  puzzle.entries['A11']!.answer = 154;
+  puzzle.entries['D1']!.answer = 15;
+  puzzle.entries['D2']!.answer = 486;
+  puzzle.entries['D3']!.answer = 174;
+  puzzle.entries['D4']!.answer = 376;
+  puzzle.entries['D6']!.answer = 134;
+  puzzle.entries['D7']!.answer = 531;
+  puzzle.entries['D10']!.answer = 24;
 }
 
 class BorderSeriesConstraint extends PuzzleConstraint {
