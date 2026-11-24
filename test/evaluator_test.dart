@@ -383,6 +383,68 @@ void main() {
       expect(results.single.variableValues, {'A': 2, 'C': 2});
     });
 
+    test('evaluates a conjunction by pinning shared variables', () {
+      final clue = Clue('C', [ExpressionConstraint("A < B & A = 'B")]);
+      final puzzle = PuzzleDefinition(
+        name: 'test',
+        grids: {},
+        entries: {},
+        clues: {'C': clue},
+        variables: {
+          'A': Variable('A', {12, 21, 34, 43}),
+          'B': Variable('B', {12, 21, 34, 43}),
+        },
+      );
+
+      final results = Evaluator(puzzle).evaluate(clue, min: 10, max: 99);
+
+      final pairs = {
+        for (final result in results) (a: result.variableValues['A'], b: result.variableValues['B']),
+      };
+      expect(pairs, {(a: 12, b: 21), (a: 34, b: 43)});
+    });
+
+    test('bounds an equality side by the other side range', () {
+      final clue = Clue('C1', [ExpressionConstraint(r'(A - B) = $multiple(C)')]);
+      final puzzle = PuzzleDefinition(
+        name: 'test',
+        grids: {},
+        entries: {},
+        clues: {'C': clue},
+        variables: {
+          'A': Variable('A', {10, 12}),
+          'B': Variable('B', {2}),
+          'C': Variable('C', {2, 5}),
+        },
+      );
+
+      final results = Evaluator(puzzle).evaluate(clue, min: 1, max: 100);
+
+      final assignments = {
+        for (final result in results)
+          (a: result.variableValues['A'], b: result.variableValues['B'], c: result.variableValues['C']),
+      };
+      expect(assignments, {
+        (a: 10, b: 2, c: 2),
+        (a: 12, b: 2, c: 2),
+        (a: 12, b: 2, c: 5),
+      });
+    });
+
+    test('evaluates a negated generator by membership', () {
+      final clue = Clue('C', [ExpressionConstraint('NOT (#square)')]);
+      final puzzle = PuzzleDefinition(name: 'test', grids: {}, entries: {}, clues: {'C': clue}, variables: {});
+
+      final results = Evaluator(puzzle).evaluate(clue, min: 1, max: 20, previousResults: {
+        for (var value = 1; value <= 20; value++) value,
+      });
+
+      expect(
+        results.map((result) => result.value),
+        unorderedEquals([2, 3, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20]),
+      );
+    });
+
     test('restricts the first self-reference from previous results', () {
       final clue = Clue('C', [ExpressionConstraint('@ IF @ % 2 = 0')]);
       final puzzle = PuzzleDefinition(name: 'test', grids: {}, entries: {}, clues: {'C': clue}, variables: {});

@@ -78,7 +78,7 @@ void main() {
         'D13': 16,
         'D14': 78,
       });
-    }, timeout: Timeout(Duration(minutes: 3)), skip: 'Propagation is dominated by 4-digit subtraction cross products.');
+    }, timeout: Timeout(Duration(minutes: 3)));
 
     test('elementary_number_theory', () {
       final puzzle = elementary_number_theory();

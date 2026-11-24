@@ -38,6 +38,13 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
   // Previously known results for the evaluation, used for hard-coded #result generator
   List<int>? knownResults;
 
+  /// Sorted copies of large domains, shared with [copyWith] copies.
+  ///
+  /// A range lookup on a large domain used to scan the whole set for every
+  /// candidate value of the other operand. Binary searching a sorted copy keeps
+  /// nested arithmetic expressions affordable.
+  Map<Set<int>, List<int>> _sortedDomains = {};
+
   /// Creates a new evaluator with the given [puzzle] context.
   Evaluator(this.puzzle) : _pinnedVariables = {};
   Evaluator copyWith({Map<String, int>? pinnedVariables}) {
@@ -48,7 +55,8 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
       ..knownResults = knownResults
       .._selfReferenceId = _selfReferenceId
       .._selfValues = _selfValues
-      .._notUniverse = _notUniverse;
+      .._notUniverse = _notUniverse
+      .._sortedDomains = _sortedDomains;
   }
 
   /// Evaluates the given [expressable] and returns a list of [EvaluationFinalResult]
@@ -70,11 +78,12 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
         final candidates = haveResults
             ? _candidatesForExpression(results, variables, selfReferences)
             : _initialCandidates(previousResults, selfReferences);
-        final useCandidates = candidates.isNotEmpty &&
-            // Pinning a self-reference avoids the condition/value cross product
-            // in IF expressions such as `@ IF @ % 4 = 1`, which is otherwise
-            // quadratic in the domain size.
-            (selfReferences || _candidateSearchIsSmaller(variables, candidates));
+        // A root conjunction pins its shared variables internally, so the
+        // candidate search would enumerate the other variables once per
+        // candidate instead.
+        final rootIsConjunction = expression is BinaryExpression && expression.operator.type == TokenType.AMPERSAND;
+        final useCandidates =
+            candidates.isNotEmpty && !rootIsConjunction && _candidateSearchIsSmaller(variables, candidates);
         final expressionResults = _evaluateExpressionWithCandidates(
           expression,
           variables,
@@ -185,12 +194,25 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     ensureKnownResultSet(min, max, previousResults);
     // Some variables may be pinned already
     var unpinnedVariables = variables.where((v) => !_pinnedVariables.containsKey(v)).toList();
+    // Roots that pin their own variables internally are evaluated directly.
+    // Running `_internalEvaluate` first would enumerate every variable
+    // combination before the operator gets a chance to prune. Keep the normal
+    // capped path for expressions with many variables: the direct path would
+    // otherwise bypass the safety cap and build a huge result list.
+    if (unpinnedVariables.length <= 3 && _handlesVariablesInternally(expression)) {
+      final results = _evaluateWithPinnedVariables(expression, min: min as num, max: max as num);
+      return _finalResults(results, min, max);
+    }
     var combinations = tooManyCombinations(unpinnedVariables);
     if (combinations != null) {
       throw EvaluatorNotPossibleException(
           'Too many combinations $combinations for variables: ${unpinnedVariables.join(', ')}');
     }
     final results = _internalEvaluate(expression, unpinnedVariables, min: min as num, max: max as num);
+    return _finalResults(results, min, max);
+  }
+
+  List<EvaluationFinalResult> _finalResults(List<EvaluationResult> results, int min, int max) {
     return results
         .where((r) => r.value.isFinite && r.value.truncate() == r.value)
         .map((r) => EvaluationFinalResult(r.value.toInt(), r.variableValues))
@@ -269,6 +291,46 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     return expression.accept(this, min: min, max: max);
   }
 
+  /// Domains at least this large are sorted once and searched by range.
+  static const _sortedDomainThreshold = 64;
+
+  /// The values of [values] inside `[min, max]`.
+  Iterable<int> _valuesInRange(Set<int> values, num min, num max) {
+    if (values.length < _sortedDomainThreshold) {
+      return values.where((value) => value >= min && value <= max);
+    }
+    final sorted = _sortedDomains.putIfAbsent(values, () => values.toList()..sort());
+    return sorted.getRange(_lowerBound(sorted, min), _upperBound(sorted, max));
+  }
+
+  static int _lowerBound(List<int> sorted, num value) {
+    var low = 0;
+    var high = sorted.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (sorted[mid] < value) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low;
+  }
+
+  static int _upperBound(List<int> sorted, num value) {
+    var low = 0;
+    var high = sorted.length;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      if (sorted[mid] <= value) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low;
+  }
+
   @override
   List<EvaluationResult> visitNumberExpression(NumberExpression expression, {required num min, required num max}) {
     final value = expression.value;
@@ -298,8 +360,7 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     }
     // Expressale possible values
     var expressable = puzzle.getExpressable(expression.name);
-    return (expressable.possibleValues ?? <int>{})
-        .where((value) => value >= min && value <= max)
+    return _valuesInRange(expressable.possibleValues ?? <int>{}, min, max)
         .map((e) => EvaluationResult(e, {expression.name: e}))
         .toList();
   }
@@ -323,12 +384,39 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
 
   @override
   List<EvaluationResult> visitBinaryExpression(BinaryExpression expression, {required num min, required num max}) {
+    // Equality is symmetric. Evaluate the cheaper side first so a generator or
+    // a single variable does not have to be recomputed for every value of a
+    // large arithmetic expression.
+    var leftExpression = expression.left;
+    var rightExpression = expression.right;
+    if (expression.operator.type == TokenType.EQUAL &&
+        _expressionCost(rightExpression) < _expressionCost(leftExpression)) {
+      leftExpression = expression.right;
+      rightExpression = expression.left;
+    }
+
     num leftMin = -max;
     num leftMax = max;
-    // TODO If child nodes only have one value, then we can compute it and use that value to compuute the min/max for the other side.
-    leftMin = -arbitraryLimit;
-    leftMax = arbitraryLimit;
-    final leftValues = _evaluateWithPinnedVariables(expression.left, min: leftMin, max: leftMax);
+    if (expression.operator.type == TokenType.EQUAL) {
+      // Both sides equal the result, so the first side only has to be
+      // evaluated inside the second side's possible value range. This keeps
+      // `$multiple(X)` from enumerating its whole 1..100000 output when the
+      // other side can only reach a few hundred values.
+      final (lo, hi) = _expressionRange(rightExpression, min, max);
+      leftMin = min > lo ? min : lo;
+      leftMax = max < hi ? max : hi;
+      if (leftMin > leftMax) return const [];
+    } else {
+      // TODO If child nodes only have one value, then we can compute it and use that value to compuute the min/max for the other side.
+      leftMin = -arbitraryLimit;
+      leftMax = arbitraryLimit;
+    }
+
+    if (expression.operator.type == TokenType.AMPERSAND) {
+      return _evaluateConjunction(leftExpression, rightExpression, leftMin, leftMax);
+    }
+
+    final leftValues = _evaluateWithPinnedVariables(leftExpression, min: leftMin, max: leftMax);
     final results = <EvaluationResult>{};
     for (final leftResult in leftValues) {
       final left = leftResult.value;
@@ -382,6 +470,11 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
           rightMax = left <= 1 ? max : log(max) / log(left);
           break;
         case TokenType.EQUAL:
+          // The result must equal both sides, so the right side only has to be
+          // evaluated for the current left value.
+          rightMin = left;
+          rightMax = left;
+          break;
         case TokenType.AMPERSAND:
         case TokenType.LESS:
         case TokenType.GREATER:
@@ -391,7 +484,7 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
         default:
           throw EvaluatorException('Unknown binary operator: ${expression.operator.type}');
       }
-      final rightValues = _evaluateWithPinnedVariables(expression.right, min: rightMin, max: rightMax);
+      final rightValues = _evaluateWithPinnedVariables(rightExpression, min: rightMin, max: rightMax);
       for (final rightResult in rightValues) {
         final right = rightResult.value;
         num resultValue;
@@ -460,6 +553,39 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     return results.toList();
   }
 
+  /// Evaluates `left & right`.
+  ///
+  /// Both sides must hold, so the cheaper side is evaluated first and its
+  /// variable values are pinned while evaluating the other side. This keeps a
+  /// conjunction such as `A7 < D10 & A7 = 'D10` linear instead of enumerating
+  /// every comparison pair.
+  List<EvaluationResult> _evaluateConjunction(
+    Expression left,
+    Expression right,
+    num min,
+    num max,
+  ) {
+    final evaluateLeftFirst = _expressionCost(left) <= _expressionCost(right);
+    final first = evaluateLeftFirst ? left : right;
+    final second = evaluateLeftFirst ? right : left;
+
+    final results = <EvaluationResult>{};
+    final firstValues = _evaluateWithPinnedVariables(first, min: min, max: max);
+    for (final firstResult in firstValues) {
+      final pinned = <String, int>{..._pinnedVariables, ...firstResult.variableValues};
+      final evaluator = copyWith(pinnedVariables: pinned);
+      final secondValues = evaluator._evaluateWithPinnedVariables(second, min: min, max: max);
+      for (final secondResult in secondValues) {
+        final leftValue = evaluateLeftFirst ? firstResult.value : secondResult.value;
+        results.add(EvaluationResult(leftValue, {
+          ...firstResult.variableValues,
+          ...secondResult.variableValues,
+        }));
+      }
+    }
+    return results.toList();
+  }
+
   @override
   List<EvaluationResult> visitIfExpression(IfExpression expression, {required num min, required num max}) {
     final conditionResults = _evaluateWithPinnedVariables(
@@ -469,23 +595,19 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     );
     if (conditionResults.isEmpty) return [];
 
-    final valueResults = _evaluateWithPinnedVariables(expression.value, min: min, max: max);
+    // Pin the condition's variables while evaluating the value. Without this,
+    // `@ IF @ % 4 = 1` cross-products the condition and value over the whole
+    // domain (billions of pairs).
     final results = <EvaluationResult>{};
     for (final conditionResult in conditionResults) {
+      final pinned = <String, int>{..._pinnedVariables, ...conditionResult.variableValues};
+      final evaluator = copyWith(pinnedVariables: pinned);
+      final valueResults = evaluator._evaluateWithPinnedVariables(expression.value, min: min, max: max);
       for (final valueResult in valueResults) {
-        final variableValues = <String, int>{...conditionResult.variableValues};
-        var consistent = true;
-        for (final entry in valueResult.variableValues.entries) {
-          final existingValue = variableValues[entry.key];
-          if (existingValue != null && existingValue != entry.value) {
-            consistent = false;
-            break;
-          }
-          variableValues[entry.key] = entry.value;
-        }
-        if (consistent) {
-          results.add(EvaluationResult(valueResult.value, variableValues));
-        }
+        results.add(EvaluationResult(valueResult.value, {
+          ...conditionResult.variableValues,
+          ...valueResult.variableValues,
+        }));
       }
     }
     return results.toList();
@@ -525,13 +647,19 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     var rightMin = type == TokenType.MINUS ? -max : min;
     var rightMax = type == TokenType.MINUS ? -min : max;
     if (type == TokenType.REVERSE) {
-      // The operand is not bounded by the owner's current range: a 3-digit
-      // owner narrowed to {821} still has to search 3-digit operands for 128.
-      // Widen to the operand's digit range and let the caller's min/max filter
-      // the reversed results.
-      final digits = max.floor().abs().toString().length;
-      rightMin = 0;
-      rightMax = pow(10, digits).toInt() - 1;
+      if (min == max) {
+        // The result is a single value, so the operand is exactly its reverse.
+        rightMin = _reverseInt(min.toInt());
+        rightMax = rightMin;
+      } else {
+        // The operand is not bounded by the owner's current range: a 3-digit
+        // owner narrowed to {821} still has to search 3-digit operands for 128.
+        // Widen to the operand's digit range and let the caller's min/max filter
+        // the reversed results.
+        final digits = max.floor().abs().toString().length;
+        rightMin = 0;
+        rightMax = pow(10, digits).toInt() - 1;
+      }
     }
     final rightValues = _evaluateWithPinnedVariables(expression.right, min: rightMin, max: rightMax);
     final results = <EvaluationResult>{};
@@ -569,10 +697,7 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     }
     final expressable = puzzle.getExpressable(referenceId);
     if (expressable.possibleValues == null) return [];
-    return expressable.possibleValues!
-        .where((value) => value >= min && value <= max)
-        .map((e) => EvaluationResult(e, {}))
-        .toList();
+    return _valuesInRange(expressable.possibleValues!, min, max).map((e) => EvaluationResult(e, {})).toList();
   }
 
   @override
@@ -584,6 +709,11 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     final maxOp = _monadicFunctionRegistry.getMaxOp(fname);
     if (maxOp == MonadicMaxOp.double) {
       fmax = max * 2;
+    } else if (maxOp == MonadicMaxOp.same) {
+      // The function returns a subset of its input, so the operand range is the
+      // result range. This matters when the result is pinned by an equality.
+      fmin = min;
+      fmax = max;
     } else if (maxOp == MonadicMaxOp.limit) {
       // `limit` functions can read values beyond the caller's range, so use the
       // widest known bound: the caller's max, the owner's max, or the old
@@ -685,6 +815,132 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
       current = current.expression;
     }
     return current;
+  }
+
+  /// True when the expression's operators pin variables themselves.
+  ///
+  /// Equalities, conjunctions, conditionals and negations derive ranges or pin
+  /// shared variables while they evaluate. Enumerating all variables first
+  /// would defeat that and can turn a linear evaluation into a cross product.
+  bool _handlesVariablesInternally(Expression expression) {
+    final current = _unwrapGrouping(expression);
+    if (current is UnaryExpression) {
+      if (current.operator.type == TokenType.NOT) return true;
+      return _handlesVariablesInternally(current.right);
+    }
+    if (current is IfExpression) return true;
+    if (current is MonadicExpression) return _handlesVariablesInternally(current.right);
+    if (current is BinaryExpression) {
+      final operator = current.operator.type;
+      return operator == TokenType.EQUAL || operator == TokenType.AMPERSAND;
+    }
+    return false;
+  }
+
+  static int _reverseInt(int value) {
+    final negative = value < 0;
+    final reversed = int.parse(value.abs().toString().split('').reversed.join(''));
+    return negative ? -reversed : reversed;
+  }
+
+  /// The possible value range of [expression] inside `[min, max]`.
+  ///
+  /// This is a conservative interval estimate used to bound the other side of
+  /// an equality. Unknown nodes fall back to the caller's range.
+  (num, num) _expressionRange(Expression expression, num min, num max) {
+    if (expression is NumberExpression) return (expression.value, expression.value);
+    if (expression is VariableExpression) {
+      final values = puzzle.getExpressable(expression.name).possibleValues;
+      if (values == null || values.isEmpty) return (min, max);
+      return (
+        values.reduce((a, b) => a < b ? a : b),
+        values.reduce((a, b) => a > b ? a : b),
+      );
+    }
+    if (expression is GridReferenceExpression) {
+      final id = '${expression.gridId}.${expression.referenceId}';
+      final values = puzzle.getExpressable(id).possibleValues;
+      if (values == null || values.isEmpty) return (min, max);
+      return (
+        values.reduce((a, b) => a < b ? a : b),
+        values.reduce((a, b) => a > b ? a : b),
+      );
+    }
+    if (expression is GroupingExpression) return _expressionRange(expression.expression, min, max);
+    if (expression is UnaryExpression) {
+      if (expression.operator.type == TokenType.MINUS) {
+        final (lo, hi) = _expressionRange(expression.right, -max, -min);
+        return (-hi, -lo);
+      }
+      if (expression.operator.type == TokenType.REVERSE) {
+        final digits = max.floor().abs().toString().length;
+        return (0, pow(10, digits).toInt() - 1);
+      }
+      return (min, max);
+    }
+    if (expression is BinaryExpression) {
+      final (leftLo, leftHi) = _expressionRange(expression.left, min, max);
+      final (rightLo, rightHi) = _expressionRange(expression.right, min, max);
+      switch (expression.operator.type) {
+        case TokenType.PLUS:
+          return (leftLo + rightLo, leftHi + rightHi);
+        case TokenType.MINUS:
+          return (leftLo - rightHi, leftHi - rightLo);
+        case TokenType.STAR:
+          final products = [leftLo * rightLo, leftLo * rightHi, leftHi * rightLo, leftHi * rightHi];
+          return (
+            products.reduce((a, b) => a < b ? a : b),
+            products.reduce((a, b) => a > b ? a : b),
+          );
+        case TokenType.EQUAL:
+        case TokenType.AMPERSAND:
+        case TokenType.LESS:
+        case TokenType.GREATER:
+          return (leftLo, leftHi);
+        default:
+          return (min, max);
+      }
+    }
+    if (expression is IfExpression) return _expressionRange(expression.value, min, max);
+    return (min, max);
+  }
+
+  /// A rough cost estimate used to order the sides of an equality.
+  ///
+  /// The value is the size of the expression's variable cross product, capped
+  /// so large products cannot overflow.
+  int _expressionCost(Expression expression) {
+    const cap = 100000000;
+    if (expression is NumberExpression) return 1;
+    if (expression is GeneratorExpression) return 1000;
+    if (expression is VariableExpression) {
+      return puzzle.getExpressable(expression.name).possibleValues?.length ?? 1000000;
+    }
+    if (expression is GridReferenceExpression) {
+      final id = '${expression.gridId}.${expression.referenceId}';
+      return puzzle.getExpressable(id).possibleValues?.length ?? 1000000;
+    }
+    if (expression is GroupingExpression) return _expressionCost(expression.expression);
+    if (expression is UnaryExpression) return _expressionCost(expression.right);
+    if (expression is MonadicExpression) return _expressionCost(expression.right);
+    if (expression is BinaryExpression) {
+      final left = _expressionCost(expression.left);
+      final right = _expressionCost(expression.right);
+      if (expression.operator.type == TokenType.EQUAL) {
+        // Equality evaluates the cheaper side first and pins its variables.
+        return left < right ? left : right;
+      }
+      if (expression.operator.type == TokenType.AMPERSAND) {
+        return left > right ? left : right;
+      }
+      final cost = left * right;
+      return cost > cap ? cap : cost;
+    }
+    if (expression is IfExpression) {
+      final cost = _expressionCost(expression.value) * _expressionCost(expression.condition);
+      return cost > cap ? cap : cost;
+    }
+    return 1000000;
   }
 
   /// A membership test for a generator operand of a `NOT`, when one is

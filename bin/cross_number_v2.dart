@@ -81,6 +81,7 @@ const v2Puzzles = <String>{
   'allsquare',
   'asp',
   'containing_pi',
+  'couples_differences',
   'elementary_number_theory',
   'increasing_prime',
   'mathematical_inspiration',
@@ -109,7 +110,8 @@ void main(List<String> arguments) {
         abbr: 'e',
         allowed: ['auto', 'legacy', 'v2'],
         defaultsTo: 'auto',
-        help: 'Solver engine. auto uses v2 for migrated puzzles and legacy otherwise.')
+        help: 'Solver engine. auto (default) uses v2 for the verified catalogue and legacy '
+            'otherwise; legacy is kept as a fallback.')
     ..addFlag('help', abbr: 'h', negatable: false, help: 'Show this help.');
 
   try {

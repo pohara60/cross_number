@@ -226,6 +226,7 @@ const v2Puzzles = <String>{
   'allsquare',
   'asp',
   'containing_pi',
+  'couples_differences',
   'elementary_number_theory',
   'increasing_prime',
   'mathematical_inspiration',
@@ -571,9 +572,59 @@ Remaining on legacy:
 - `borderseries`, `couples_differences`: expected answers are recorded; both need a
   range-aware expression evaluation that avoids full cross products.
 
-### Next: Phase 5
+### Phase 5 complete: catalogue run and expression performance
 
-- Run the full catalogue through v2 and compare solutions and counts.
-- Switch the CLI default to v2 for the migrated set.
-- Add range-aware expression evaluation to unlock `borderseries` and `couples_differences`.
-- Add performance work for the remaining slow puzzles if they are to be migrated.
+Catalogue run with `--engine=v2`, first solution, 60 s per puzzle:
+
+- All verified puzzles solve: `simple_puzzle` (0 ms), `twosquares` (28 ms), `all_square` (90 ms),
+  `sum_squares` (114 ms), `containing_pi` (330 ms), `snakes_and_ladders` (586 ms), `asp`
+  (628 ms), `threes` (1.0 s), `allsquare` (1.2 s), `yet_another_sudoku` (1.2 s), `primania`
+  (1.7 s), `elementary_number_theory` (2.0 s), `mathematical_inspiration` (2.1 s),
+  `after_nicholas` (2.4 s), `summingsquares` (3.0 s), `abcd` (8.1 s), `increasing_prime` (9.0 s),
+  `relationship` (9.5 s), `couples_differences` (12.6 s), `wheels` (16.3 s), `triples` (21.2 s).
+- Still on legacy: `borderseries`, `thirty`, `die_another_day`, `onesumamuse`, `splits`.
+
+Expression performance work in `lib/src/expressions/`:
+
+- **Equality ordering**: an equality evaluates the cheaper side first. The cost estimate uses the
+  expression structure and the variable domain sizes.
+- **Equality range bounding**: the first side is evaluated only inside the other side's possible
+  value range. This stops `$multiple(X)` from enumerating its whole 1..100000 output.
+- **Conjunction pinning**: `A7 < D10 & A7 = 'D10` evaluates the cheaper side, then pins its
+  variables while evaluating the other side. It no longer enumerates every comparison pair.
+- **Conditional pinning**: `IF` pins the condition's variables while evaluating the value, so
+  `@ IF @ % 4 = 1` no longer cross-products the condition and value.
+- **Direct evaluation**: roots that pin their own variables (equality, conjunction, conditional,
+  negation) skip `_internalEvaluate`, which would enumerate every combination first. The direct
+  path is limited to at most three unpinned variables so it cannot bypass the safety cap for
+  wide expressions.
+- **`MonadicMaxOp.same`**: filter functions (`isSquare`, `isPrime`, `isTriangular`, ...) pass the
+  result range to their operand. `isDivisibleNine` in `couples_differences` uses it too.
+- **Sorted domain lookups**: large domains are sorted once and range-searched, instead of scanned
+  for every candidate of the other operand.
+
+Result: `couples_differences` solves in about 13 s and is migrated. `test/solver_v2/expected_answers_test.dart`
+checks it against the published entry and clue answers.
+
+`borderseries` still needs a discrete-target sum projection. `$isSquare(A1+A11+D3+D6)` has four
+3-digit variables and the target is the 22 squares in `A7`'s domain; the current range-based
+evaluation hits the combination cap, so the main pruning rule never runs.
+
+`onesumamuse` solves with v2 in about 18 s but has 18 valid final states. Exhaustive parity is
+still too slow, so it stays on legacy.
+
+CLI default: `--engine=auto` (the default) selects v2 for every puzzle in `v2Puzzles` and legacy
+otherwise. `--engine=legacy` remains available for the deprecation period.
+
+Tests:
+
+- `test/evaluator_test.dart`: conjunction pinning, equality range bounding and negated generators.
+- `test/solver_v2/expected_answers_test.dart`: `couples_differences` and
+  `elementary_number_theory`; `borderseries` remains recorded but skipped.
+
+### Next: Phase 6
+
+- Add discrete-target sum projection for `borderseries`.
+- Exhaustive-solution parity for `onesumamuse`.
+- Revisit `thirty` and `die_another_day` if their custom constraints are to be migrated.
+- Retire the legacy engine once every catalogue puzzle passes.
