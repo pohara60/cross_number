@@ -225,6 +225,7 @@ const v2Puzzles = <String>{
   'all_square',
   'allsquare',
   'asp',
+  'borderseries',
   'containing_pi',
   'couples_differences',
   'elementary_number_theory',
@@ -622,9 +623,41 @@ Tests:
 - `test/solver_v2/expected_answers_test.dart`: `couples_differences` and
   `elementary_number_theory`; `borderseries` remains recorded but skipped.
 
-### Next: Phase 6
+### Phase 6 complete: sum projection and grid validation
 
-- Add discrete-target sum projection for `borderseries`.
-- Exhaustive-solution parity for `onesumamuse`.
-- Revisit `thirty` and `die_another_day` if their custom constraints are to be migrated.
-- Retire the legacy engine once every catalogue puzzle passes.
+Features:
+
+- **Discrete-target sum projection**: `Evaluator.evaluateSumProjection` recognises a filter
+  applied to a `+` chain of variables and projects it against a small target set with a
+  meet-in-the-middle over the operands. `ExpressionPropagationConstraint` applies the projection
+  when it is available, so `$isSquare(A1+A11+D3+D6)` prunes `borderseries` instead of hitting the
+  combination cap.
+- **Grid intersection leaf validation**: `GridIntersectionConstraint.check` verifies every pair of
+  solved entries at a shared cell. Unclued entries were skipped during propagation, so a leaf
+  could previously accept entries that disagreed at a digit.
+- **`BorderSeriesConstraint`** now enforces the full arithmetic sequence in one pass over feasible
+  `(first value, difference)` pairs, is scoped to the four sequence entries, and validates the
+  sequence at the leaf. The puzzle statement's arithmetic rule was previously only approximated by
+  an increasing-minimum pass.
+
+Results:
+
+- `borderseries` solves in about 30 s and is migrated. It matches the published answers for all
+  14 entries.
+- `test/solver_v2/expected_answers_test.dart` now covers `borderseries`, `couples_differences` and
+  `elementary_number_theory`.
+- Full suite: 193 passed, 4 skipped.
+
+Still on legacy:
+
+- `splits`: the unknown-mapping search over the two wide clues remains too slow.
+- `onesumamuse`: v2 finds a solution in about 18 s, but exhaustive parity over 18 final states
+  still does not finish in the test budget.
+- `thirty`, `die_another_day`: their custom constraints dominate propagation and search; both
+  legacy tests are disabled.
+
+### Next: Phase 7
+
+- Retire the legacy engine once every catalogue puzzle passes on v2.
+- Add exhaustive-solution parity for `onesumamuse`.
+- Optimise the `thirty` and `die_another_day` custom constraints if they are to be migrated.

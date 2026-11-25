@@ -960,6 +960,175 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     return null;
   }
 
+  /// The maximum number of discrete targets a sum projection will consider.
+  static const _maxProjectionTargets = 64;
+
+  /// The maximum number of value combinations enumerated for one half of a
+  /// sum projection.
+  static const _maxProjectionCombinations = 2000000;
+
+  /// Computes exact projections for a filter applied to a sum of variables.
+  ///
+  /// The generic evaluator enumerates the whole cross product. When the owner's
+  /// domain is a small discrete target set (for example `A7` narrowed to its
+  /// possible squares), the projections can be computed with a meet-in-the-
+  /// middle over the operands instead.
+  ///
+  /// Returns null when the expression does not match the pattern or the work
+  /// would be too large.
+  ExpressionProjection? evaluateSumProjection(
+    Expressable expressable, {
+    required int min,
+    required int max,
+    Set<int>? previousResults,
+  }) {
+    if (expressable.expressionTrees.length != 1) return null;
+    final expression = _unwrapGrouping(expressable.expressionTrees.first);
+    if (expression is! MonadicExpression) return null;
+    final functionName = expression.operator.lexeme;
+    if (_monadicFunctionRegistry.getMaxOp(functionName) != MonadicMaxOp.same) return null;
+    final function = _monadicFunctionRegistry.get(functionName);
+    if (function == null) return null;
+
+    final targets = previousResults;
+    if (targets == null || targets.isEmpty || targets.length > _maxProjectionTargets) return null;
+
+    final operands = _flattenPlus(expression.right);
+    if (operands.length < 2) return null;
+
+    final operandValues = <List<int>>[];
+    final operandIds = <String?>[];
+    var constantTotal = 0;
+    for (final operand in operands) {
+      final unwrapped = _unwrapGrouping(operand);
+      if (unwrapped is NumberExpression) {
+        final value = unwrapped.value.toInt();
+        operandValues.add([value]);
+        operandIds.add(null);
+        constantTotal += value;
+      } else if (unwrapped is VariableExpression) {
+        final values = puzzle.getExpressable(unwrapped.name).possibleValues;
+        if (values == null || values.isEmpty) return null;
+        operandValues.add(values.toList());
+        operandIds.add(unwrapped.name);
+      } else if (unwrapped is GridReferenceExpression) {
+        final id = '${unwrapped.gridId}.${unwrapped.referenceId}';
+        final values = puzzle.getExpressable(id).possibleValues;
+        if (values == null || values.isEmpty) return null;
+        operandValues.add(values.toList());
+        operandIds.add(id);
+      } else {
+        return null;
+      }
+    }
+
+    // Keep only targets the filter accepts.
+    final acceptedTargets = <int>{};
+    for (final target in targets) {
+      if (function([target], min: min, max: max).isNotEmpty) acceptedTargets.add(target);
+    }
+    if (acceptedTargets.isEmpty) return ExpressionProjection(const {}, const {});
+
+    final variableIndices = <int>[
+      for (var index = 0; index < operandIds.length; index++)
+        if (operandIds[index] != null) index,
+    ];
+    if (variableIndices.isEmpty) return null;
+
+    if (variableIndices.length == 1) {
+      final index = variableIndices.single;
+      final values = <int>{};
+      final variableValues = <int>{};
+      final domain = operandValues[index];
+      for (final target in acceptedTargets) {
+        final required = target - constantTotal;
+        if (domain.contains(required)) {
+          values.add(target);
+          variableValues.add(required);
+        }
+      }
+      return ExpressionProjection(values, {operandIds[index]!: variableValues});
+    }
+
+    final half = variableIndices.length ~/ 2;
+    final firstIndices = variableIndices.sublist(0, half);
+    final secondIndices = variableIndices.sublist(half);
+    final first = _buildHalfSums(firstIndices, operandValues);
+    final second = _buildHalfSums(secondIndices, operandValues);
+    if (first == null || second == null) return null;
+
+    final values = <int>{};
+    final projections = <int, Set<int>>{
+      for (final index in variableIndices) index: <int>{},
+    };
+    for (final entry in first.entries) {
+      final firstSum = entry.key;
+      for (final target in acceptedTargets) {
+        final needed = target - constantTotal - firstSum;
+        final other = second[needed];
+        if (other == null) continue;
+        values.add(target);
+        for (var index = 0; index < firstIndices.length; index++) {
+          projections[firstIndices[index]]!.addAll(entry.value[index]);
+        }
+        for (var index = 0; index < secondIndices.length; index++) {
+          projections[secondIndices[index]]!.addAll(other[index]);
+        }
+      }
+    }
+
+    return ExpressionProjection(values, {
+      for (final index in variableIndices) operandIds[index]!: projections[index]!,
+    });
+  }
+
+  /// Flattens a chain of `+` nodes into its operands.
+  static List<Expression> _flattenPlus(Expression expression) {
+    final unwrapped = _unwrapGrouping(expression);
+    if (unwrapped is BinaryExpression && unwrapped.operator.type == TokenType.PLUS) {
+      return [..._flattenPlus(unwrapped.left), ..._flattenPlus(unwrapped.right)];
+    }
+    return [unwrapped];
+  }
+
+  /// Enumerates the sums of one half of a projection.
+  ///
+  /// Returns, for each sum, the values of each operand that participate in it.
+  /// Returns null if the combination cap is exceeded.
+  Map<int, List<Set<int>>>? _buildHalfSums(List<int> indices, List<List<int>> domains) {
+    final result = <int, List<Set<int>>>{};
+    final chosen = List.filled(indices.length, 0);
+    var combinations = 0;
+    var aborted = false;
+
+    void recurse(int position, int sum) {
+      if (aborted) return;
+      if (position == indices.length) {
+        combinations++;
+        if (combinations > _maxProjectionCombinations) {
+          aborted = true;
+          return;
+        }
+        final projection = result.putIfAbsent(
+          sum,
+          () => List.generate(indices.length, (_) => <int>{}),
+        );
+        for (var index = 0; index < indices.length; index++) {
+          projection[index].add(chosen[index]);
+        }
+        return;
+      }
+      for (final value in domains[indices[position]]) {
+        chosen[position] = value;
+        recurse(position + 1, sum + value);
+        if (aborted) return;
+      }
+    }
+
+    recurse(0, 0);
+    return aborted ? null : result;
+  }
+
   int? tooManyCombinations(List<String> unpinnedVariables) {
     // Heuristic: if more than 100000 combinations, consider it too many
     const maxCombinations = 1000000;
@@ -1076,6 +1245,17 @@ class _EvaluationCandidate {
   @override
   int get hashCode => Object.hash(
       selfValue, Object.hashAll(variableValues.entries.map((entry) => Object.hash(entry.key, entry.value))));
+}
+
+/// Exact projections for a filtered sum expression.
+///
+/// [values] are the sum values the filter accepts. [variables] maps each operand
+/// id to the values that can participate in a valid combination.
+class ExpressionProjection {
+  final Set<int> values;
+  final Map<String, Set<int>> variables;
+
+  const ExpressionProjection(this.values, this.variables);
 }
 
 /// An error thrown when the evaluator encounters an error.

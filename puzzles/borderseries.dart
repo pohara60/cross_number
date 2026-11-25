@@ -148,30 +148,53 @@ void setAnswers(PuzzleDefinition puzzle) {
 }
 
 class BorderSeriesConstraint extends PuzzleConstraint {
+  static const _sequence = ['A1', 'D6', 'A11', 'D3'];
+
+  @override
+  Set<String>? get scope => _sequence.toSet();
+
   @override
   void initialise(PuzzleDefinition puzzle, {bool trace = false}) {}
 
   @override
   (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) {
-    // 1ac, 6dn, 11ac and 3dn in that order form an increasing arithmetic sequence.
+    // 1ac, 6dn, 11ac and 3dn in that order form an increasing arithmetic
+    // sequence. Enumerate the feasible (first value, difference) pairs once and
+    // keep only the values that take part in a complete progression.
+    final entries = [for (final id in _sequence) puzzle.entries[id]!];
+    final domains = [for (final entry in entries) entry.possibleValues];
+    if (domains.any((domain) => domain == null || domain.isEmpty)) {
+      return (false, false);
+    }
+    final first = domains[0]!;
+    final second = domains[1]!;
+    final third = domains[2]!;
+    final fourth = domains[3]!;
+
+    final allowed = [for (var i = 0; i < _sequence.length; i++) <int>{}];
+    for (final a in first) {
+      for (final b in second) {
+        final difference = b - a;
+        if (difference <= 0) continue;
+        final c = b + difference;
+        if (!third.contains(c)) continue;
+        final d = c + difference;
+        if (!fourth.contains(d)) continue;
+        allowed[0].add(a);
+        allowed[1].add(b);
+        allowed[2].add(c);
+        allowed[3].add(d);
+      }
+    }
+    if (allowed[0].isEmpty) return (false, false);
+
     var updated = false;
-    const arithmeticSequence = ['A1', 'D6', 'A11', 'D3'];
-    for (var i = 0; i < arithmeticSequence.length - 2; i++) {
-      final currentEntry = puzzle.entries[arithmeticSequence[i]];
-      final nextEntry = puzzle.entries[arithmeticSequence[i + 1]];
-      if (currentEntry != null &&
-          nextEntry != null &&
-          currentEntry.possibleValues != null &&
-          nextEntry.possibleValues != null) {
-        var minCurrent = currentEntry.possibleValues!.reduce(min);
-        var minNext = nextEntry.possibleValues!.reduce(min);
-        if (minNext <= minCurrent) {
-          nextEntry.possibleValues = nextEntry.possibleValues!.where((v) => v > minCurrent).toSet();
-          updated = true;
-          if (nextEntry.possibleValues!.isEmpty) {
-            return (false, updated);
-          }
-        }
+    for (var index = 0; index < entries.length; index++) {
+      final current = entries[index].possibleValues!;
+      if (allowed[index].length < current.length) {
+        entries[index].possibleValues = allowed[index];
+        updated = true;
+        if (allowed[index].isEmpty) return (false, updated);
       }
     }
     return (true, updated);
@@ -181,7 +204,12 @@ class BorderSeriesConstraint extends PuzzleConstraint {
   (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
 
   @override
-  bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) => true;
+  bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) {
+    final values = [for (final id in _sequence) puzzle.entries[id]!.solution];
+    if (values.any((value) => value == null)) return false;
+    final difference = values[1]! - values[0]!;
+    return difference > 0 && values[2] == values[1]! + difference && values[3] == values[2]! + difference;
+  }
 
   @override
   void onBacktrackingStart(PuzzleDefinition puzzle, {bool trace = false}) {}

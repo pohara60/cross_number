@@ -35,6 +35,19 @@ class ExpressionPropagationConstraint extends ScopedConstraint {
     final solveMax = expressable.max ?? 100000;
 
     final evaluator = Evaluator(problem.puzzle);
+
+    // A filtered sum with a small discrete target can be projected exactly
+    // without enumerating its cross product.
+    final projection = evaluator.evaluateSumProjection(
+      expressable,
+      min: solveMin,
+      max: solveMax,
+      previousResults: expressable.possibleValues,
+    );
+    if (projection != null) {
+      return _applyProjection(problem, expressable, projection);
+    }
+
     List<EvaluationFinalResult> results;
     try {
       results = evaluator.evaluate(
@@ -84,6 +97,22 @@ class ExpressionPropagationConstraint extends ScopedConstraint {
       }
     }
 
+    return (true, updated);
+  }
+
+  static (bool consistent, bool updated) _applyProjection(
+    EngineProblem problem,
+    Expressable expressable,
+    ExpressionProjection projection,
+  ) {
+    var updated = problem.domains.intersect(expressable, projection.values);
+    if (expressable.possibleValues?.isEmpty ?? false) return (false, updated);
+
+    for (final entry in projection.variables.entries) {
+      final variable = problem.puzzle.getExpressable(entry.key);
+      updated = problem.domains.intersect(variable, entry.value) || updated;
+      if (variable.possibleValues?.isEmpty ?? false) return (false, updated);
+    }
     return (true, updated);
   }
 }
@@ -379,6 +408,28 @@ class GridIntersectionConstraint extends ScopedConstraint {
       }
     }
     return (true, updated);
+  }
+
+  /// Validates that every pair of solved entries agrees at this cell.
+  ///
+  /// Unclued entries are skipped during propagation, so a leaf could otherwise
+  /// accept entries that disagree at a shared digit.
+  @override
+  bool check(EngineProblem problem) {
+    for (var i = 0; i < parts.length; i++) {
+      for (var j = i + 1; j < parts.length; j++) {
+        final left = parts[i];
+        final right = parts[j];
+        final leftValues = left.entry.possibleValues;
+        final rightValues = right.entry.possibleValues;
+        if (leftValues == null || rightValues == null) return false;
+        if (leftValues.length != 1 || rightValues.length != 1) return false;
+        if (_digitAt(leftValues.single, left.index) != _digitAt(rightValues.single, right.index)) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   /// Keeps values of [target] whose digit is present in [other]'s domain.

@@ -445,6 +445,32 @@ void main() {
       );
     });
 
+    test('projects a filtered sum against a discrete target set', () {
+      final clue = Clue('C', [ExpressionConstraint(r'$isPrime (A + B)')]);
+      final puzzle = PuzzleDefinition(
+        name: 'test',
+        grids: {},
+        entries: {},
+        clues: {'C': clue},
+        variables: {
+          'A': Variable('A', {1, 2, 3}),
+          'B': Variable('B', {2, 3, 4}),
+        },
+      );
+
+      final projection = Evaluator(puzzle).evaluateSumProjection(
+        clue,
+        min: 1,
+        max: 20,
+        previousResults: {5, 7},
+      );
+
+      expect(projection, isNotNull);
+      expect(projection!.values, {5, 7});
+      expect(projection.variables['A'], {1, 2, 3});
+      expect(projection.variables['B'], {2, 3, 4});
+    });
+
     test('restricts the first self-reference from previous results', () {
       final clue = Clue('C', [ExpressionConstraint('@ IF @ % 2 = 0')]);
       final puzzle = PuzzleDefinition(name: 'test', grids: {}, entries: {}, clues: {'C': clue}, variables: {});

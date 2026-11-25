@@ -80,6 +80,7 @@ const v2Puzzles = <String>{
   'all_square',
   'allsquare',
   'asp',
+  'borderseries',
   'containing_pi',
   'couples_differences',
   'elementary_number_theory',

@@ -35,10 +35,7 @@ void main() {
         'D7': 531,
         'D10': 24,
       });
-    },
-        timeout: Timeout(Duration(minutes: 3)),
-        skip: 'Search does not finish within the test budget: the four-term '
-            'square constraint exceeds the evaluator combination cap.');
+    }, timeout: Timeout(Duration(minutes: 3)));
 
     test('couples_differences', () {
       final puzzle = couplesDifferences();
