@@ -1,9 +1,12 @@
+import 'package:crossnumber/src/models/entry.dart';
+import 'package:crossnumber/src/models/grid.dart';
 import 'package:crossnumber/src/solver_v2/solver_v2.dart';
 import 'package:test/test.dart';
 
 import '../../puzzles/borderseries.dart';
 import '../../puzzles/couples_differences.dart';
 import '../../puzzles/elementary_number_theory.dart';
+import '../../puzzles/thirty.dart';
 
 /// Parity against the published answers.
 ///
@@ -116,7 +119,43 @@ void main() {
         'D21': 81,
       });
     }, timeout: Timeout(Duration(minutes: 3)));
+
+    test('thirty', () {
+      final puzzle = thirty();
+      final result = SolverV2(puzzle).solve();
+
+      expect(result.consistent, isTrue, reason: result.reason);
+      expect(result.solved, isTrue, reason: result.reason);
+      final values = result.solutions.first.values;
+      expect(_gridRows(puzzle.grids['L']!, values), ['86624', '06800', '26624']);
+      expect(_gridRows(puzzle.grids['R']!, values), ['82644', '24480', '20880']);
+    }, timeout: Timeout(Duration(minutes: 3)));
   });
+}
+
+List<String> _gridRows(Grid grid, Map<String, int> values) {
+  final rows = <String>[];
+  for (var row = 0; row < grid.rows; row++) {
+    final line = StringBuffer();
+    for (var col = 0; col < grid.cols; col++) {
+      final cell = grid.cells[row][col];
+      final (Entry, int)? part = cell.acrossEntry != null
+          ? (cell.acrossEntry!, cell.acrossIndex)
+          : cell.downEntry != null
+              ? (cell.downEntry!, cell.downIndex)
+              : cell.upEntry != null
+                  ? (cell.upEntry!, cell.upIndex)
+                  : null;
+      if (part == null) {
+        line.write('?');
+        continue;
+      }
+      final value = values[part.$1.id];
+      line.write(value == null ? '?' : value.toString()[part.$2]);
+    }
+    rows.add(line.toString());
+  }
+  return rows;
 }
 
 void _expectValues(SolveResult result, Map<String, int> expected) {

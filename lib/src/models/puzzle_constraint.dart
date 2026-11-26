@@ -5,6 +5,11 @@ import 'package:crossnumber/src/models/puzzle_definition.dart';
 /// A constraint is created by a puzzle and runs at well-defined points in the
 /// solver lifecycle. See [PuzzleConstraintBase] for a version with no-op
 /// defaults, which is the recommended base class for new constraints.
+///
+/// Constraints should stay engine-agnostic. When a rule genuinely needs
+/// different behaviour in one engine, branch on
+/// [PuzzleDefinition.solverEngine] or the `isV2` convenience getter. Both
+/// solvers set the engine before running [initialise].
 abstract class PuzzleConstraint {
   /// The IDs of the expressables that this constraint reads or writes.
   ///

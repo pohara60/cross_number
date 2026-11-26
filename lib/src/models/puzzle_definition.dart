@@ -6,6 +6,7 @@ import 'package:crossnumber/src/models/expressable.dart';
 import 'package:crossnumber/src/models/expression_constraint.dart';
 import 'package:crossnumber/src/models/ordering_constraint.dart';
 import 'package:crossnumber/src/models/statement.dart';
+import 'package:crossnumber/src/solver_engine.dart';
 import '../expressions/generators.dart';
 import '../expressions/inverter.dart';
 import '../expressions/monadic.dart';
@@ -65,6 +66,16 @@ class PuzzleDefinition {
   /// If `false`, the solver will use a backtracking algorithm to find the mapping.
   final bool mappingIsKnown;
   MappingFunction? mappingFunction;
+
+  /// The engine currently solving this puzzle.
+  ///
+  /// Each solver sets this before running puzzle-constraint initialisation.
+  /// Constraints that genuinely need engine-specific behaviour should branch on
+  /// it; most constraints should stay engine-agnostic.
+  SolverEngine solverEngine = SolverEngine.legacy;
+
+  /// True when [solverEngine] is the scoped SolverV2 engine.
+  bool get isV2 => solverEngine == SolverEngine.v2;
 
   factory PuzzleDefinition.fromString({
     required String name,

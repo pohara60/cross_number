@@ -159,8 +159,14 @@ class BorderSeriesConstraint extends PuzzleConstraint {
   @override
   (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) {
     // 1ac, 6dn, 11ac and 3dn in that order form an increasing arithmetic
-    // sequence. Enumerate the feasible (first value, difference) pairs once and
-    // keep only the values that take part in a complete progression.
+    // sequence.
+    //
+    // SolverV2 uses the exact progression propagation. The legacy engine keeps
+    // its original increasing-minimum pass so its behaviour is unchanged.
+    if (!puzzle.isV2) return _propagateLegacy(puzzle);
+
+    // Enumerate the feasible (first value, difference) pairs once and keep only
+    // the values that take part in a complete progression.
     final entries = [for (final id in _sequence) puzzle.entries[id]!];
     final domains = [for (final entry in entries) entry.possibleValues];
     if (domains.any((domain) => domain == null || domain.isEmpty)) {
@@ -200,11 +206,37 @@ class BorderSeriesConstraint extends PuzzleConstraint {
     return (true, updated);
   }
 
+  /// The legacy engine's original increasing-minimum pass.
+  (bool, bool) _propagateLegacy(PuzzleDefinition puzzle) {
+    var updated = false;
+    for (var i = 0; i < _sequence.length - 2; i++) {
+      final currentEntry = puzzle.entries[_sequence[i]];
+      final nextEntry = puzzle.entries[_sequence[i + 1]];
+      if (currentEntry == null ||
+          nextEntry == null ||
+          currentEntry.possibleValues == null ||
+          nextEntry.possibleValues == null) {
+        continue;
+      }
+      final minCurrent = currentEntry.possibleValues!.reduce(min);
+      final minNext = nextEntry.possibleValues!.reduce(min);
+      if (minNext <= minCurrent) {
+        nextEntry.possibleValues = nextEntry.possibleValues!.where((value) => value > minCurrent).toSet();
+        updated = true;
+        if (nextEntry.possibleValues!.isEmpty) return (false, updated);
+      }
+    }
+    return (true, updated);
+  }
+
   @override
   (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
 
   @override
   bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) {
+    // The exact progression check is part of the SolverV2 behaviour. The legacy
+    // engine keeps its original (unchecked) leaf validation.
+    if (!puzzle.isV2) return true;
     final values = [for (final id in _sequence) puzzle.entries[id]!.solution];
     if (values.any((value) => value == null)) return false;
     final difference = values[1]! - values[0]!;

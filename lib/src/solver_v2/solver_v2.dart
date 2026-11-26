@@ -1,5 +1,6 @@
 import 'package:crossnumber/src/models/expressable.dart';
 import 'package:crossnumber/src/models/puzzle_definition.dart';
+import 'package:crossnumber/src/solver_engine.dart';
 import 'package:crossnumber/src/solver_tracer.dart';
 
 import 'adapter.dart';
@@ -142,6 +143,7 @@ class SolverV2 {
   /// This is useful for CLI diagnostics, which should run after puzzle
   /// `initialise` hooks but before solving.
   EngineProblem initialise() {
+    puzzle.solverEngine = SolverEngine.v2;
     final previousCheckAnswer = Expressable.checkAnswer;
     Expressable.checkAnswer = false;
     try {
@@ -168,6 +170,7 @@ class SolverV2 {
   /// search early.
   SolveResult solve([bool Function()? callback]) {
     statistics.reset();
+    puzzle.solverEngine = SolverEngine.v2;
     final previousCheckAnswer = Expressable.checkAnswer;
     Expressable.checkAnswer = false;
 

@@ -12,6 +12,7 @@ import 'package:crossnumber/src/models/grid.dart';
 import 'package:crossnumber/src/models/puzzle_constraint.dart';
 import 'package:crossnumber/src/solver_statistics.dart';
 import 'package:crossnumber/src/solver_tracer.dart';
+import 'package:crossnumber/src/solver_engine.dart';
 
 import 'expressions/evaluator.dart';
 import 'grouper.dart';
@@ -82,6 +83,7 @@ class Solver {
     bool traceSolve = false,
     bool traceBacktrace = false,
   }) : tracer = tracer ?? SolverTracer(traceSolve: traceSolve, traceBacktrace: traceBacktrace) {
+    puzzle.solverEngine = SolverEngine.legacy;
     // Initialize clues with possible values based on entry length
     for (var clue in puzzle.clues.values) {
       final entry = puzzle.entries.values.firstWhereOrNull((e) => e.clueId == clue.id);

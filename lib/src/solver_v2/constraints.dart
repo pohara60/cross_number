@@ -386,7 +386,10 @@ class GridIntersectionConstraint extends ScopedConstraint {
         for (var j = i + 1; j < parts.length; j++) {
           final left = parts[i];
           final right = parts[j];
-          if (_skip(left.entry) || _skip(right.entry)) continue;
+          // Skip only when both entries are inactive. If either side has a
+          // clue, an expression, or is being assigned by search, the other side
+          // must still agree at this cell.
+          if (_skip(left.entry) && _skip(right.entry)) continue;
           if (left.entry.possibleValues == null || right.entry.possibleValues == null) {
             continue;
           }
