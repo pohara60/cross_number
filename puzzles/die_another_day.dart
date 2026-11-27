@@ -16,6 +16,7 @@
 import 'package:collection/collection.dart';
 import 'package:crossnumber/src/models/entry.dart';
 import 'package:crossnumber/src/models/expression_constraint.dart';
+import 'package:crossnumber/src/models/grid.dart';
 import 'package:crossnumber/src/models/puzzle_constraint.dart';
 import 'package:crossnumber/src/models/puzzle_definition.dart';
 import 'package:crossnumber/src/models/variable.dart';
@@ -41,33 +42,19 @@ PuzzleDefinition dieAnotherDay() {
     puzzleConstraints: [DieAnotherDayConstraint()],
     digitConstraint: '1,6',
     entries: {
-      'T.A1': Entry(
-          id: 'T.A1', constraints: [ExpressionConstraint(r"#square - Y^2")]),
-      'T.A6': Entry(
-          id: 'T.A6', constraints: [ExpressionConstraint(r"$multiple A")]),
-      'T.A7':
-          Entry(id: 'T.A7', constraints: [ExpressionConstraint(r"#square")]),
-      'T.D1':
-          Entry(id: 'T.D1', constraints: [ExpressionConstraint(r"$power 3")]),
-      'T.D2': Entry(
-          id: 'T.D2', constraints: [ExpressionConstraint(r"$multiple X*Y")]),
-      'T.D3': Entry(
-          id: 'T.D3', constraints: [ExpressionConstraint(r"$multiple X*Y")]),
-      'F.A7':
-          Entry(id: 'F.A7', constraints: [ExpressionConstraint(r"#square")]),
-      'F.D1': Entry(
-          id: 'F.D1', constraints: [ExpressionConstraint(r"#square + W*Y*Z")]),
-      'F.D3': Entry(
-          id: 'F.D3', constraints: [ExpressionConstraint(r"#sumdigits * X")]),
-      'F.D4':
-          Entry(id: 'F.D4', constraints: [ExpressionConstraint(r"$power 3")]),
-      'R.A5':
-          Entry(id: 'R.A5', constraints: [ExpressionConstraint(r"A^2 - W")]),
-      'R.A7':
-          Entry(id: 'R.A7', constraints: [ExpressionConstraint(r"#square")]),
-      'R.D2': Entry(
-          id: 'R.D2',
-          constraints: [ExpressionConstraint(r"$multiple (X + Z)")]),
+      'T.A1': Entry(id: 'T.A1', constraints: [ExpressionConstraint(r"#square - Y^2")]),
+      'T.A6': Entry(id: 'T.A6', constraints: [ExpressionConstraint(r"$multiple A")]),
+      'T.A7': Entry(id: 'T.A7', constraints: [ExpressionConstraint(r"#square")]),
+      'T.D1': Entry(id: 'T.D1', constraints: [ExpressionConstraint(r"$power 3")]),
+      'T.D2': Entry(id: 'T.D2', constraints: [ExpressionConstraint(r"$multiple X*Y")]),
+      'T.D3': Entry(id: 'T.D3', constraints: [ExpressionConstraint(r"$multiple X*Y")]),
+      'F.A7': Entry(id: 'F.A7', constraints: [ExpressionConstraint(r"#square")]),
+      'F.D1': Entry(id: 'F.D1', constraints: [ExpressionConstraint(r"#square + W*Y*Z")]),
+      'F.D3': Entry(id: 'F.D3', constraints: [ExpressionConstraint(r"#sumdigits * X")]),
+      'F.D4': Entry(id: 'F.D4', constraints: [ExpressionConstraint(r"$power 3")]),
+      'R.A5': Entry(id: 'R.A5', constraints: [ExpressionConstraint(r"A^2 - W")]),
+      'R.A7': Entry(id: 'R.A7', constraints: [ExpressionConstraint(r"#square")]),
+      'R.D2': Entry(id: 'R.D2', constraints: [ExpressionConstraint(r"$multiple (X + Z)")]),
     },
     clues: {},
     variables: {
@@ -104,7 +91,8 @@ void setAnswers(PuzzleDefinition puzzle) {
   puzzle.entries['F.A6']!.answer = 4522;
   puzzle.entries['F.A7']!.answer = 4225;
   puzzle.entries['F.D1']!.answer = 4644;
-  puzzle.entries['F.D2']!.answer = 1122;
+  puzzle.entries['F.D2']!.answer = 4552;
+  puzzle.entries['F.D3']!.answer = 1122;
   puzzle.entries['F.D4']!.answer = 3125;
   // Right Puzzle Summary
   puzzle.entries['R.A1']!.answer = 5156;
@@ -150,8 +138,76 @@ class DieAnotherDayConstraint extends PuzzleConstraint {
   void initialise(PuzzleDefinition puzzle, {bool trace = false}) {}
 
   @override
-  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) =>
-      (true, false);
+  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) {
+    // Propagate the three-grid dice face table. Every cell (T, F, R) must be
+    // one of the 24 orientations of a standard die, so a digit that cannot
+    // appear in any valid face can be removed immediately.
+    final topGrid = puzzle.grids['T']!;
+    final frontGrid = puzzle.grids['F']!;
+    final rightGrid = puzzle.grids['R']!;
+    var updated = false;
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (var row = 0; row < topGrid.rows; row++) {
+        for (var col = 0; col < topGrid.cols; col++) {
+          final topDigits = topGrid.getPossibleDigits(row, col);
+          final frontDigits = frontGrid.getPossibleDigits(row, col);
+          final rightDigits = rightGrid.getPossibleDigits(row, col);
+          if (topDigits.isEmpty || frontDigits.isEmpty || rightDigits.isEmpty) {
+            continue;
+          }
+          final faces = diceFaces
+              .where((face) =>
+                  topDigits.contains(face[0]) && frontDigits.contains(face[1]) && rightDigits.contains(face[2]))
+              .toList();
+          if (faces.isEmpty) return (false, updated);
+
+          final allowedTop = {for (final face in faces) face[0]};
+          final allowedFront = {for (final face in faces) face[1]};
+          final allowedRight = {for (final face in faces) face[2]};
+
+          final (topConsistent, topUpdated) = _restrictCell(topGrid, row, col, allowedTop);
+          if (!topConsistent) return (false, true);
+          final (frontConsistent, frontUpdated) = _restrictCell(frontGrid, row, col, allowedFront);
+          if (!frontConsistent) return (false, true);
+          final (rightConsistent, rightUpdated) = _restrictCell(rightGrid, row, col, allowedRight);
+          if (!rightConsistent) return (false, true);
+
+          if (topUpdated || frontUpdated || rightUpdated) {
+            updated = true;
+            changed = true;
+          }
+        }
+      }
+    }
+    return (true, updated);
+  }
+
+  (bool, bool) _restrictCell(Grid grid, int row, int col, Set<int> allowedDigits) {
+    var updated = false;
+    final cell = grid.cells[row][col];
+    final parts = <(Entry, int)>[
+      if (cell.acrossEntry != null) (cell.acrossEntry!, cell.acrossIndex),
+      if (cell.downEntry != null) (cell.downEntry!, cell.downIndex),
+      if (cell.upEntry != null) (cell.upEntry!, cell.upIndex),
+    ];
+    for (final (entry, index) in parts) {
+      final values = entry.possibleValues;
+      if (values == null) continue;
+      final filtered = values.where((value) => allowedDigits.contains(_digitAt(value, index))).toSet();
+      if (filtered.length == values.length) continue;
+      entry.possibleValues = filtered;
+      updated = true;
+      if (filtered.isEmpty) return (false, true);
+    }
+    return (true, updated);
+  }
+
+  int _digitAt(int value, int index) {
+    final text = value.toString();
+    return index >= 0 && index < text.length ? text.codeUnitAt(index) - 48 : -1;
+  }
 
   @override
   (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) {
@@ -168,24 +224,21 @@ class DieAnotherDayConstraint extends PuzzleConstraint {
     var topHasKnownEntries = knownEntries.any((e) => e.id.startsWith('T.'));
     if (topHasKnownEntries) {
       topDigits = puzzle.grids['T']!.getDigits();
-      var (consistent, faceUpdated) =
-          _enforceVariables(puzzle, topDigits, ['W', 'X'], trace);
+      var (consistent, faceUpdated) = _enforceVariables(puzzle, topDigits, ['W', 'X'], trace);
       if (faceUpdated) updated = true;
       if (!consistent) return (false, updated);
     }
     var frontHasKnownEntries = knownEntries.any((e) => e.id.startsWith('F.'));
     if (frontHasKnownEntries) {
       frontDigits = puzzle.grids['F']!.getDigits();
-      var (consistent, faceUpdated) =
-          _enforceVariables(puzzle, frontDigits, ['Y'], trace);
+      var (consistent, faceUpdated) = _enforceVariables(puzzle, frontDigits, ['Y'], trace);
       if (faceUpdated) updated = true;
       if (!consistent) return (false, updated);
     }
     var rightHasKnownEntries = knownEntries.any((e) => e.id.startsWith('R.'));
     if (rightHasKnownEntries) {
       rightDigits = puzzle.grids['R']!.getDigits();
-      var (consistent, faceUpdated) =
-          _enforceVariables(puzzle, rightDigits, ['Z'], trace);
+      var (consistent, faceUpdated) = _enforceVariables(puzzle, rightDigits, ['Z'], trace);
       if (faceUpdated) updated = true;
       if (!consistent) return (false, updated);
     }
@@ -203,8 +256,8 @@ class DieAnotherDayConstraint extends PuzzleConstraint {
     return (true, updated);
   }
 
-  (bool, bool) _enforceVariables(PuzzleDefinition puzzle, Iterable<int> digits,
-      List<String> variableNames, bool trace) {
+  (bool, bool) _enforceVariables(
+      PuzzleDefinition puzzle, Iterable<int> digits, List<String> variableNames, bool trace) {
     var digitCount = <int, int>{};
     for (var digit in digits) {
       digitCount[digit] = (digitCount[digit] ?? 0) + 1;
@@ -213,9 +266,7 @@ class DieAnotherDayConstraint extends PuzzleConstraint {
     for (var varName in variableNames) {
       var variable = puzzle.variables[varName]!;
       // Remove impossible values
-      var newPossible = variable.possibleValues
-          .where((v) => (digitCount[v] ?? 0) <= v)
-          .toSet();
+      var newPossible = variable.possibleValues.where((v) => (digitCount[v] ?? 0) <= v).toSet();
       if (newPossible.isEmpty) {
         if (trace) {
           print('DieAnotherDayConstraint: No $varName possible values');
@@ -226,8 +277,7 @@ class DieAnotherDayConstraint extends PuzzleConstraint {
         variable.possibleValues = newPossible;
         updated = true;
         if (trace) {
-          print(
-              'DieAnotherDayConstraint: Updated $varName possible values ${variable.possibleValues}');
+          print('DieAnotherDayConstraint: Updated $varName possible values ${variable.possibleValues}');
         }
       }
     }
@@ -272,8 +322,7 @@ class DieAnotherDayConstraint extends PuzzleConstraint {
     return true;
   }
 
-  bool _checkFaces(Iterable<int> topDigits, Iterable<int> frontDigits,
-      Iterable<int> rightDigits) {
+  bool _checkFaces(Iterable<int> topDigits, Iterable<int> frontDigits, Iterable<int> rightDigits) {
     for (final triple in IterableZip([topDigits, frontDigits, rightDigits])) {
       var topDigit = triple[0];
       var frontDigit = triple[1];
@@ -281,10 +330,7 @@ class DieAnotherDayConstraint extends PuzzleConstraint {
       if (topDigit == 0 || frontDigit == 0 || rightDigit == 0) {
         continue; // Ignore unknown cells
       }
-      var validFaces = diceFaces.where((face) =>
-          face[0] == topDigit &&
-          face[1] == frontDigit &&
-          face[2] == rightDigit);
+      var validFaces = diceFaces.where((face) => face[0] == topDigit && face[1] == frontDigit && face[2] == rightDigit);
       if (validFaces.isEmpty) {
         return false; // No valid dice face found
       }

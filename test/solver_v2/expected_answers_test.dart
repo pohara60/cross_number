@@ -1,11 +1,14 @@
 import 'package:crossnumber/src/models/entry.dart';
 import 'package:crossnumber/src/models/grid.dart';
+import 'package:crossnumber/src/models/puzzle_definition.dart';
 import 'package:crossnumber/src/solver_v2/solver_v2.dart';
 import 'package:test/test.dart';
 
 import '../../puzzles/borderseries.dart';
 import '../../puzzles/couples_differences.dart';
+import '../../puzzles/die_another_day.dart';
 import '../../puzzles/elementary_number_theory.dart';
+import '../../puzzles/onesumamuse.dart';
 import '../../puzzles/thirty.dart';
 
 /// Parity against the published answers.
@@ -130,7 +133,84 @@ void main() {
       expect(_gridRows(puzzle.grids['L']!, values), ['86624', '06800', '26624']);
       expect(_gridRows(puzzle.grids['R']!, values), ['82644', '24480', '20880']);
     }, timeout: Timeout(Duration(minutes: 3)));
+
+    test('onesumamuse finds a grid-consistent solution', () {
+      final puzzle = onesumamuse();
+      final result = SolverV2(puzzle).solve();
+
+      expect(result.consistent, isTrue, reason: result.reason);
+      expect(result.solved, isTrue, reason: result.reason);
+      _expectGridConsistent(puzzle, result.solutions.first.values);
+    }, timeout: Timeout(Duration(minutes: 2)));
+
+    test('die_another_day', () {
+      final puzzle = dieAnotherDay();
+      final result = SolverV2(puzzle).solve();
+
+      expect(result.consistent, isTrue, reason: result.reason);
+      expect(result.solved, isTrue, reason: result.reason);
+      _expectValues(result, const {
+        'A': 66,
+        'W': 1,
+        'X': 6,
+        'Y': 4,
+        'Z': 5,
+        'T.A1': 6545,
+        'T.A5': 5644,
+        'T.A6': 6666,
+        'T.A7': 1444,
+        'T.D1': 6561,
+        'T.D2': 5664,
+        'T.D3': 4464,
+        'T.D4': 5464,
+        'F.A1': 4413,
+        'F.A5': 6511,
+        'F.A6': 4522,
+        'F.A7': 4225,
+        'F.D1': 4644,
+        'F.D2': 4552,
+        'F.D3': 1122,
+        'F.D4': 3125,
+        'R.A1': 5156,
+        'R.A5': 4355,
+        'R.A6': 5344,
+        'R.A7': 2116,
+        'R.D1': 5452,
+        'R.D2': 1331,
+        'R.D3': 5541,
+        'R.D4': 6546,
+      });
+    }, timeout: Timeout(Duration(minutes: 3)));
   });
+}
+
+void _expectGridConsistent(PuzzleDefinition puzzle, Map<String, int> values) {
+  for (final entry in puzzle.entries.values) {
+    expect(values[entry.id], isNotNull, reason: '${entry.id} unsolved');
+  }
+  for (final grid in puzzle.grids.values) {
+    for (var row = 0; row < grid.rows; row++) {
+      for (var col = 0; col < grid.cols; col++) {
+        final cell = grid.cells[row][col];
+        final parts = <(Entry, int)>[
+          if (cell.acrossEntry != null) (cell.acrossEntry!, cell.acrossIndex),
+          if (cell.downEntry != null) (cell.downEntry!, cell.downIndex),
+          if (cell.upEntry != null) (cell.upEntry!, cell.upIndex),
+        ];
+        if (parts.length < 2) continue;
+        final digits = {
+          for (final (entry, index) in parts)
+            if (values[entry.id] != null) _digitAt(values[entry.id]!, index),
+        };
+        expect(digits, hasLength(1), reason: 'grid ${grid.name} cell ($row,$col)');
+      }
+    }
+  }
+}
+
+String _digitAt(int value, int index) {
+  final text = value.toString();
+  return index >= 0 && index < text.length ? text[index] : '';
 }
 
 List<String> _gridRows(Grid grid, Map<String, int> values) {

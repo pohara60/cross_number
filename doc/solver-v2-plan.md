@@ -228,9 +228,11 @@ const v2Puzzles = <String>{
   'borderseries',
   'containing_pi',
   'couples_differences',
+  'die_another_day',
   'elementary_number_theory',
   'increasing_prime',
   'mathematical_inspiration',
+  'onesumamuse',
   'primania',
   'puzzle2',
   'puzzle3',
@@ -703,18 +705,18 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | borderseries | > 2 min | 14.2 s | Four-term square sum; arithmetic sequence; two unclued entries. |
 | containing_pi | 827 ms | 168 ms | Known mapping; search after propagation. |
 | couples_differences | > 2 min | 11.9 s | Reverse pairs, 4-digit subtraction and conjunctions. |
-| die_another_day | > 2 min | > 2 min | Three grids; large domains; heavy custom constraint. |
+| die_another_day | 1.2 s | 816 ms | Three grids; dice-face table propagation. |
 | elementary_number_theory | 2.0 s | 1.7 s | Fifteen statement filters on 5-digit entries. |
 | increasing_prime | 9.4 s | 9.4 s | Known mapping; search after propagation. |
 | mathematical_inspiration | 2.4 s | 2.2 s | Known mapping; expression propagation. |
-| onesumamuse | 24.0 s | 26.9 s | Reverse pairs; multiple final states. |
+| onesumamuse | 24.0 s | 26.9 s | Reverse pairs; grid-consistent solution; multiple final states. |
 | primania | > 2 min | 1.9 s | Unknown mapping; 16 clues over 25 entries. |
 | puzzle2 | 4 ms | 3 ms | Multiple valid solutions. |
 | puzzle3 | 4.0 s | 2.0 s | Known mapping; expression propagation. |
 | relationship | 9.9 s | 9.6 s | Known mapping; many entries. |
 | simple_puzzle | 0 ms | 0 ms | Small; solved by propagation. |
 | snakes_and_ladders | 4.2 s | 526 ms | Custom grid; known mapping. |
-| splits | > 2 min | > 2 min | Unknown mapping; two wide clues (5817 and 81142 values). |
+| splits | > 2 min | > 2 min | Modelling mismatch: 11 four-digit clues for 10 entries. |
 | sum_squares | 1.0 s | 140 ms | Unknown mapping; single-value clues. |
 | summingsquares | 4.9 s | 3.0 s | Known mapping; expression propagation. |
 | thirty | > 2 min | 14.3 s | Two grids; fifteen-pair custom constraint. |
@@ -738,18 +740,19 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
   leaf. Legacy skips an intersection when either entry is unclued and does not validate at the
   leaf. This fix also made `thirty` tractable in v2.
 - **Multiple solutions** (`puzzle2`, `threes`, `onesumamuse`): the table reports the first
-  solution. `puzzle2` and `threes` also have exhaustive entry-set parity tests; `onesumamuse` has
-  18 final states and no exhaustive parity test, so it stays out of `v2Puzzles`.
+  solution. `puzzle2` and `threes` also have exhaustive entry-set parity tests; `onesumamuse` is
+  covered by a grid-consistency test rather than exhaustive parity.
 - **Custom constraints** (`thirty`, `die_another_day`, `borderseries`, `couples_differences`):
-  the custom rule can dominate propagation. `die_another_day` is slow in both engines.
-  `borderseries` has an engine-gated exact progression constraint.
+  the custom rule can dominate propagation. `die_another_day` now propagates its dice-face
+  table, so it solves in about a second in both engines. `borderseries` has an engine-gated
+  exact progression constraint.
 - **Statement filters** (`elementary_number_theory`): fifteen negated generator/function
   statements per entry. v2 evaluates a negated generator by membership and projects root `NOT`
   over the remaining domain.
 - **Reverse pairs and conjunctions** (`couples_differences`, `onesumamuse`): the reverse operand
   is inverted when the result is fixed, and conjunctions pin their shared variables.
-- **Multi-grid** (`thirty`, `die_another_day`): cross-grid references work in both engines; the
-  dice/fifteen-pairs custom constraints are the bottleneck.
+- **Multi-grid** (`thirty`, `die_another_day`): cross-grid references work in both engines; both
+  now have propagating custom constraints.
 - **Search-heavy known mapping** (`increasing_prime`, `relationship`, `triples`, `wheels`): both
   engines spend most of their time in backtracking; v2 is similar or slightly slower on
   `triples`.
@@ -757,13 +760,29 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 Migrated in this phase: `thirty`, after the grid-intersection propagation fix and a grid parity
 test against the published solution.
 
-Remaining on legacy-only auto routing: `die_another_day` and `splits` (both engines exceed two
-minutes), and `onesumamuse` (v2 solves in about 27 s, but it has 18 final states and no exhaustive
-parity test). Every puzzle can still be run explicitly with either engine.
+Remaining on legacy-only auto routing: `splits`. Every puzzle can still be run explicitly with
+either engine.
 
-### Next: Phase 8
+### Phase 8 complete: the three remaining puzzles
 
-- Add exhaustive-solution parity for `onesumamuse`.
-- Optimise the `die_another_day` custom constraint if it is to be migrated.
-- Revisit `splits` once the mapping search can defer wide-domain values.
-- Retire the legacy engine only when the remaining slow puzzles pass on v2.
+- **`die_another_day`** — added a propagating dice-face table. Each cell is one of the 24
+  orientations of a standard die, so digits that cannot appear in any face are removed
+  immediately. The custom `F.D2`/`F.D3` answers were corrected: the published data mislabelled
+  `F.D3 = 1122` as `F.D2`; the grid gives `F.D2 = 4552` and `F.D3 = 1122`. The puzzle now solves
+  in about 1 second in both engines and has a published-answer parity test.
+- **`onesumamuse`** — v2 finds a grid-consistent solution in about 27 seconds. Exhaustive parity
+  over its 18 final states is still too slow, so it is covered by a grid-consistency test and is
+  now in `v2Puzzles`.
+- **`splits`** — remains unsolved. The model has no length-respecting bijection: the clues are
+  12 three-digit, 11 four-digit and 2 five-digit, while the entries are 12 three-digit,
+  10 four-digit and 3 five-digit. One four-digit clue has no matching entry. Changing the unclued
+  clue `X` to length 5 makes the counts match, but the mapping tree then exhausts without a
+  solution, so there is another modelling difference from the source puzzle. This is a puzzle
+  data issue, not an engine issue; both engines can still be invoked on it.
+
+The legacy engine is retained as a first-class option; nothing was retired.
+
+### Next: Phase 9
+
+- Revisit `splits` with the source solution or a corrected clue/entry length map.
+- Add exhaustive-solution parity for `onesumamuse` if a bounded enumeration becomes practical.
