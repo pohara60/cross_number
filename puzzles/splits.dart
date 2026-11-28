@@ -68,7 +68,7 @@ PuzzleDefinition splits() {
       'U': Clue('U', [ExpressionConstraint(r"$split 5613")], length: 4),
       'V': Clue('V', [ExpressionConstraint(r"$split 1516")], length: 4),
       'W': Clue('W', [ExpressionConstraint(r"$split 8616")], length: 4),
-      'X': Clue('X', [], length: 4),
+      'X': Clue('X', [], length: 5),
       'Y': Clue('Y', [], length: 5),
       'Z': Clue('Z', [ExpressionConstraint(r"$split 4517")], length: 5),
     },
@@ -84,15 +84,12 @@ PuzzleDefinition splits() {
 
 void registerPuzzleFunctions() {
   // Register puzzle specific functions
-  final MonadicFunctionRegistry monadicFunctionRegistry =
-      MonadicFunctionRegistry();
-  monadicFunctionRegistry.registerFunction('split', (values,
-      {int? min, int? max}) {
+  final MonadicFunctionRegistry monadicFunctionRegistry = MonadicFunctionRegistry();
+  monadicFunctionRegistry.registerFunction('split', (values, {int? min, int? max}) {
     final results = <int>{};
     for (var v in values) {
       if (v < 1000 || v > 9999) {
-        throw EvaluatorException(
-            'split function requires a 4-digit number, got $v');
+        throw EvaluatorException('split function requires a 4-digit number, got $v');
       }
       final s = v.toString();
       for (var i = 1; i < s.length; i++) {
@@ -103,8 +100,7 @@ void registerPuzzleFunctions() {
           results.add(result);
         }
         final result2 = part1 * part1 * part1 + part2;
-        if ((min == null || result2 >= min) &&
-            (max == null || result2 <= max)) {
+        if ((min == null || result2 >= min) && (max == null || result2 <= max)) {
           results.add(result2);
         }
       }
@@ -139,24 +135,19 @@ class SplitsConstraint extends PuzzleConstraint {
   }
 
   @override
-  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) =>
-      (true, false);
+  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
 
   @override
-  (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) =>
-      (true, false);
+  (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
 
   @override
   bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) {
     // The two unclued entries are multiples of the same entry.
     var foundEntry = false;
-    final uncluedEntries =
-        puzzle.clues.values.where((c) => c.constraints.isEmpty).toList();
+    final uncluedEntries = puzzle.clues.values.where((c) => c.constraints.isEmpty).toList();
     for (var entry in puzzle.entries.values) {
       if (entry.solution != null &&
-          uncluedEntries.every((c) =>
-              c.possibleValues?.any((v) => v % entry.solution! == 0) ??
-              false)) {
+          uncluedEntries.every((c) => c.possibleValues?.any((v) => v % entry.solution! == 0) ?? false)) {
         if (trace) {
           print(
               'SplitsConstraint: unclued entries ${uncluedEntries.map((c) => c.id).join(', ')} are multiples of entry ${entry.id} answer ${entry.solution}');
