@@ -761,8 +761,8 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 Migrated in this phase: `thirty`, after the grid-intersection propagation fix and a grid parity
 test against the published solution.
 
-Remaining on legacy-only auto routing: `splits`. Every puzzle can still be run explicitly with
-either engine.
+All 28 catalogue puzzles are now in `v2Puzzles`, so `auto` uses v2 for the whole catalogue.
+Legacy remains available for every puzzle with `--engine=legacy`.
 
 ### Phase 8 complete: the three remaining puzzles
 
