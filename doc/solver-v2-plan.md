@@ -716,7 +716,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | relationship | 9.9 s | 9.6 s | Known mapping; many entries. |
 | simple_puzzle | 0 ms | 0 ms | Small; solved by propagation. |
 | snakes_and_ladders | 4.2 s | 526 ms | Custom grid; known mapping. |
-| splits | > 2 min | > 2 min | Modelling mismatch: 11 four-digit clues for 10 entries. |
+| splits | > 2 min | > 2 min | Definition verified; mapping search still exceeds 2 min. |
 | sum_squares | 1.0 s | 140 ms | Unknown mapping; single-value clues. |
 | summingsquares | 4.9 s | 3.0 s | Known mapping; expression propagation. |
 | thirty | > 2 min | 14.3 s | Two grids; fifteen-pair custom constraint. |
@@ -773,16 +773,18 @@ either engine.
 - **`onesumamuse`** — v2 finds a grid-consistent solution in about 27 seconds. Exhaustive parity
   over its 18 final states is still too slow, so it is covered by a grid-consistency test and is
   now in `v2Puzzles`.
-- **`splits`** — remains unsolved. The model has no length-respecting bijection: the clues are
-  12 three-digit, 11 four-digit and 2 five-digit, while the entries are 12 three-digit,
-  10 four-digit and 3 five-digit. One four-digit clue has no matching entry. Changing the unclued
-  clue `X` to length 5 makes the counts match, but the mapping tree then exhausts without a
-  solution, so there is another modelling difference from the source puzzle. This is a puzzle
-  data issue, not an engine issue; both engines can still be invoked on it.
+- **`splits`** — the definition and answers are now consistent. `X` is five-digit and the answers
+  form a perfect clue-to-entry matching with ascending clue values. The two unclued entries are
+  `D9 = 13872` and `A12 = 21964`, both multiples of `D13 = 1156`. `SplitsConstraint.checkSolution`
+  was checking the unclued clues' huge domains instead of the mapped entries; it now requires the
+  two mapped unclued entries to be multiples of one other solved entry and rejects a wrong
+  multiple. `test/splits_consistency_test.dart` verifies lengths, grid digits, the perfect
+  matching, the clue order and the multiple rule. The solver still exceeds two minutes in both
+  engines: the remaining blocker is the mapping search, not the data.
 
 The legacy engine is retained as a first-class option; nothing was retired.
 
 ### Next: Phase 9
 
-- Revisit `splits` with the source solution or a corrected clue/entry length map.
+- Optimise the `splits` mapping search (the definition and answers are verified).
 - Add exhaustive-solution parity for `onesumamuse` if a bounded enumeration becomes practical.

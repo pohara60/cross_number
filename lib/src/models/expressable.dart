@@ -82,15 +82,16 @@ abstract class Expressable {
 
   /// Answer used for debugging
   /// This is not used in the solver.
-  int? _answer;
-  set answer(int value) {
-    _answer = value;
-  }
+  /// The expected answer, when the puzzle defines one.
+  ///
+  /// This is set by `setAnswers` and is only used by diagnostics and tests; the
+  /// solver does not read it.
+  int? answer;
 
   void _checkAnswer(Set<int>? values) {
-    if (values != null && _answer != null) {
-      if (!values.contains(_answer)) {
-        throw EvaluatorException('Expressable $id: Answer $_answer is not in the possible values $values');
+    if (values != null && answer != null) {
+      if (!values.contains(answer)) {
+        throw EvaluatorException('Expressable $id: Answer $answer is not in the possible values $values');
       }
     }
   }

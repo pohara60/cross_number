@@ -14,6 +14,7 @@
 import 'package:crossnumber/src/expressions/evaluator.dart';
 import 'package:crossnumber/src/expressions/monadic.dart';
 import 'package:crossnumber/src/models/clue.dart';
+import 'package:crossnumber/src/models/entry.dart';
 import 'package:crossnumber/src/models/expression_constraint.dart';
 import 'package:crossnumber/src/models/ordering_constraint.dart';
 import 'package:crossnumber/src/models/puzzle_constraint.dart';
@@ -167,19 +168,34 @@ class SplitsConstraint extends PuzzleConstraint {
   @override
   bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) {
     // The two unclued entries are multiples of the same entry.
-    var foundEntry = false;
-    final uncluedEntries = puzzle.clues.values.where((c) => c.constraints.isEmpty).toList();
-    for (var entry in puzzle.entries.values) {
-      if (entry.solution != null &&
-          uncluedEntries.every((c) => c.possibleValues?.any((v) => v % entry.solution! == 0) ?? false)) {
+    //
+    // The unclued clues have no expression constraints. Their mapped entries are
+    // the two unclued entries; both must be multiples of one other entry.
+    final uncluedClues = puzzle.clues.values.where((clue) => clue.constraints.isEmpty).toList();
+    if (uncluedClues.length != 2) return false;
+
+    final uncluedEntries = <Entry>[];
+    for (final clue in uncluedClues) {
+      final entry = clue.entry;
+      if (entry == null || entry.solution == null) return false;
+      uncluedEntries.add(entry);
+    }
+    final values = [for (final entry in uncluedEntries) entry.solution!];
+
+    for (final entry in puzzle.entries.values) {
+      if (uncluedEntries.contains(entry)) continue;
+      final factor = entry.solution;
+      if (factor == null || factor == 0) continue;
+      if (values.every((value) => value % factor == 0)) {
         if (trace) {
-          print(
-              'SplitsConstraint: unclued entries ${uncluedEntries.map((c) => c.id).join(', ')} are multiples of entry ${entry.id} answer ${entry.solution}');
+          print('SplitsConstraint: unclued entries '
+              '${uncluedEntries.map((entry) => '${entry.id}=${entry.solution}').join(', ')} '
+              'are multiples of entry ${entry.id} answer $factor');
         }
-        foundEntry = true;
+        return true;
       }
     }
-    return foundEntry;
+    return false;
   }
 
   @override
