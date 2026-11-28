@@ -1,6 +1,7 @@
 import 'package:crossnumber/src/models/clue.dart';
 import 'package:crossnumber/src/models/entry.dart';
 import 'package:crossnumber/src/models/grid.dart';
+import 'package:crossnumber/src/models/puzzle_definition.dart';
 
 import 'engine.dart';
 
@@ -13,6 +14,11 @@ enum MappingStrategy {
   /// Map clues in value-domain order. This is useful when the clue domains are
   /// small and the entries are dense.
   cluePriority,
+
+  /// Pick the unmapped entry with the fewest compatible clue values, using the
+  /// current grid digit domains. Entries with the most intersections break ties.
+  /// This handles jigsaw-style mappings such as `splits`.
+  entryMrv,
 }
 
 /// A complete solution found by [MappingSolver].
@@ -125,6 +131,8 @@ class MappingSolver {
           _searchByEntry(_orderEntries(entries), 0, clues.toSet());
         case MappingStrategy.cluePriority:
           _searchByClue(clues, entries.toSet());
+        case MappingStrategy.entryMrv:
+          _searchByEntryMrv(entries, clues.toSet());
       }
     }
 
@@ -201,6 +209,101 @@ class MappingSolver {
         entry.clueId = previousEntryClueId;
       }
     }
+  }
+
+  /// Picks the unmapped entry with the fewest compatible clue values.
+  ///
+  /// The count uses the current grid digit domains, so placements that cannot
+  /// agree with an intersecting entry's remaining digits are rejected before
+  /// the expensive full propagation.
+  void _searchByEntryMrv(List<Entry> entries, Set<Clue> availableClues) {
+    if (_stopped) return;
+
+    _countNode();
+    if (_stopped) return;
+
+    final unmapped = entries.where((entry) => entry.clueId == null).toList();
+    if (unmapped.isEmpty || availableClues.isEmpty) {
+      _finishMapping();
+      return;
+    }
+
+    Entry? chosenEntry;
+    List<Clue>? chosenCandidates;
+    var chosenOptions = 0;
+    var chosenDegree = 0;
+
+    for (final entry in unmapped) {
+      final candidates = <Clue>[];
+      var options = 0;
+      for (final clue in _entryClues[entry.id]!) {
+        if (!availableClues.contains(clue)) continue;
+        if (_clueValues[clue.id]!.length > _structuralThreshold) {
+          // Huge domains are mapped structurally and deferred to the value
+          // search. Count them as many options so small clues are tried first.
+          candidates.add(clue);
+          options += 1 << 20;
+          continue;
+        }
+        final values = _compatibleClueValues(clue, entry);
+        if (values.isEmpty) continue;
+        candidates.add(clue);
+        options += values.length;
+      }
+      if (candidates.isEmpty) return;
+      final degree = entries.where((other) => other != entry && entry.intersects(other)).length;
+      final better = chosenEntry == null ||
+          options < chosenOptions ||
+          (options == chosenOptions && degree > chosenDegree) ||
+          (options == chosenOptions && degree == chosenDegree && entry.id.compareTo(chosenEntry.id) < 0);
+      if (better) {
+        chosenEntry = entry;
+        chosenCandidates = candidates;
+        chosenOptions = options;
+        chosenDegree = degree;
+      }
+    }
+
+    final entry = chosenEntry!;
+    for (final clue in chosenCandidates!) {
+      if (_stopped) break;
+
+      final previousClueEntry = clue.entry;
+      final previousEntryClueId = entry.clueId;
+      clue.entry = entry;
+      entry.clueId = clue.id;
+
+      try {
+        void recurse() {
+          _searchByEntryMrv(entries, availableClues.where((candidate) => candidate != clue).toSet());
+        }
+
+        if (_clueValues[clue.id]!.length > _structuralThreshold) {
+          _tryStructuralValues(clue, entry, recurse);
+        } else {
+          _tryClueValues(clue, entry, recurse);
+        }
+      } finally {
+        clue.entry = previousClueEntry;
+        entry.clueId = previousEntryClueId;
+      }
+    }
+  }
+
+  /// The clue values that fit [entry]'s current domain and shared digits.
+  List<int> _compatibleClueValues(Clue clue, Entry entry) {
+    final values = _clueValues[clue.id]!;
+    final mapped = _mappedValues[clue.id]!;
+    final domain = entry.possibleValues;
+    final result = <int>[];
+    for (var index = 0; index < values.length; index++) {
+      final entryValue = mapped[index];
+      if (entryValue.toString().length != entry.length) continue;
+      if (domain != null && !domain.contains(entryValue)) continue;
+      if (!_isValueCompatible(entry, entryValue)) continue;
+      result.add(values[index]);
+    }
+    return result;
   }
 
   /// Assigns clues one at a time. Every clue must be mapped.
@@ -400,8 +503,9 @@ class MappingSolver {
   }
 
   bool _compatible(Clue clue, Entry entry) {
-    final matchAcross = clue.id.startsWith('A') || clue.id.endsWith('A');
-    final matchDown = clue.id.startsWith('D') || clue.id.endsWith('D');
+    final hasHint = PuzzleDefinition.clueHasOrientationHint(clue.id);
+    final matchAcross = hasHint && (clue.id.startsWith('A') || clue.id.endsWith('A'));
+    final matchDown = hasHint && (clue.id.startsWith('D') || clue.id.endsWith('D'));
     final allowAcross = matchAcross || (!matchAcross && !matchDown);
     final allowDown = matchDown || (!matchAcross && !matchDown);
 
@@ -419,12 +523,75 @@ class MappingSolver {
     return mappedValues.any((value) => value.toString().length == entry.length);
   }
 
-  /// True when [value] does not contradict any entry that is already solved
-  /// in the current branch.
+  /// True when [value] is compatible with every intersecting entry's domain.
+  ///
+  /// This is a cheap digit-level forward check: it uses the possible digits at
+  /// each cell, not just solved entries.
   bool _isValueCompatible(Entry entry, int value) {
     final grid = _gridByEntry.putIfAbsent(entry.id, () => _findGrid(entry));
     if (grid == null) return true;
-    return grid.isEntryValueCompatibleSolvedEntries(entry, value);
+    final text = value.toString();
+    for (var index = 0; index < entry.length && index < text.length; index++) {
+      final digit = text.codeUnitAt(index) - 48;
+      final (row, col) = _cellOf(entry, index);
+      if (row < 0 || row >= grid.rows || col < 0 || col >= grid.cols) continue;
+      final cell = grid.cells[row][col];
+      final Entry? other;
+      final int otherIndex;
+      switch (entry.orientation) {
+        case EntryOrientation.across:
+          other = cell.downEntry ?? cell.upEntry;
+          otherIndex = cell.downEntry != null ? cell.downIndex : cell.upIndex;
+        case EntryOrientation.down:
+        case EntryOrientation.up:
+          other = cell.acrossEntry;
+          otherIndex = cell.acrossIndex;
+      }
+      if (other == null || other.id == entry.id) continue;
+      final otherValues = other.possibleValues;
+      if (otherValues == null || otherValues.isEmpty) continue;
+      if (otherValues.length == 1) {
+        if (_digitAt(otherValues.single, otherIndex) != digit) return false;
+        continue;
+      }
+      final digits = _possibleDigits(other);
+      if (digits == null || otherIndex < 0 || otherIndex >= digits.length) continue;
+      if (!digits[otherIndex].contains(digit)) return false;
+    }
+    return true;
+  }
+
+  static (int, int) _cellOf(Entry entry, int index) {
+    return switch (entry.orientation) {
+      EntryOrientation.across => (entry.row, entry.col + index),
+      EntryOrientation.down => (entry.row + index, entry.col),
+      EntryOrientation.up => (entry.row - index, entry.col),
+    };
+  }
+
+  static int _digitAt(int value, int index) {
+    final text = value.toString();
+    return index >= 0 && index < text.length ? text.codeUnitAt(index) - 48 : -1;
+  }
+
+  /// Possible digits per position for an entry, cached by domain identity.
+  final Map<Set<int>, List<Set<int>>> _digitCache = {};
+
+  List<Set<int>>? _possibleDigits(Entry entry) {
+    final values = entry.possibleValues;
+    if (values == null || values.isEmpty) return null;
+    final cached = _digitCache[values];
+    if (cached != null) return cached;
+    final digits = List.generate(entry.length, (_) => <int>{});
+    for (final value in values) {
+      final text = value.toString();
+      for (var index = 0; index < entry.length && index < text.length; index++) {
+        digits[index].add(text.codeUnitAt(index) - 48);
+      }
+    }
+    if (_digitCache.length > 5000) _digitCache.clear();
+    _digitCache[values] = digits;
+    return digits;
   }
 
   Grid? _findGrid(Entry entry) {

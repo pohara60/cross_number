@@ -209,14 +209,15 @@ class SolverV2 {
         } else {
           final accept = callback == null ? null : (MappingSolution _) => callback();
 
-          // Entry priority handles puzzles with more clues than entries, but it
-          // can wander when the clue domains are small. Fall back to clue
-          // priority when the first attempt reaches its node cap without a
-          // solution.
+          // Equal clue/entry counts are a bijection and benefit from the
+          // most-constrained-entry order. The other puzzles keep entry priority,
+          // which handles surplus clues; clue priority is the fallback when the
+          // first attempt reaches its node cap.
+          final equalCounts = puzzle.clues.length == puzzle.entries.length;
           final nodeCap = options.stopAfterFirstSolution ? _entryPriorityNodeCap : null;
           var outcome = MappingSolver(
             problem,
-            strategy: MappingStrategy.entryPriority,
+            strategy: equalCounts ? MappingStrategy.entryMrv : MappingStrategy.entryPriority,
             stopAfterFirst: options.stopAfterFirstSolution,
             accept: accept,
             maxNodes: nodeCap,
@@ -225,7 +226,7 @@ class SolverV2 {
 
           if (outcome.solutions.isEmpty && outcome.nodeLimitReached) {
             problem.domains.undoTo(rootMark);
-            tracer.logSolve('SolverV2: entry-priority cap reached, retrying with clue priority.');
+            tracer.logSolve('SolverV2: mapping cap reached, retrying with clue priority.');
             outcome = MappingSolver(
               problem,
               strategy: MappingStrategy.cluePriority,

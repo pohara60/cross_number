@@ -86,6 +86,7 @@ const v2Puzzles = <String>{
   'puzzle3',
   'relationship',
   'snakes_and_ladders',
+  'splits',
   'sum_squares',
   'summingsquares',
   'thirty',

@@ -138,7 +138,7 @@ const _notes = <String, String>{
   'relationship': 'Known mapping; many entries.',
   'simple_puzzle': 'Small; solved by propagation.',
   'snakes_and_ladders': 'Custom grid; known mapping.',
-  'splits': 'Unknown mapping; two wide clues (5817 and 81142 values).',
+  'splits': 'Unknown mapping; single-letter clue ids; entry-MRV.',
   'sum_squares': 'Unknown mapping; single-value clues.',
   'summingsquares': 'Known mapping; expression propagation.',
   'thirty': 'Two grids; fifteen-pair custom constraint.',

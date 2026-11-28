@@ -117,8 +117,9 @@ class PuzzleDefinitionAdapter {
 
   /// The orientation and length filter that the mapping search also applies.
   static bool _structurallyCompatible(Clue clue, Entry entry) {
-    final matchAcross = clue.id.startsWith('A') || clue.id.endsWith('A');
-    final matchDown = clue.id.startsWith('D') || clue.id.endsWith('D');
+    final hasHint = PuzzleDefinition.clueHasOrientationHint(clue.id);
+    final matchAcross = hasHint && (clue.id.startsWith('A') || clue.id.endsWith('A'));
+    final matchDown = hasHint && (clue.id.startsWith('D') || clue.id.endsWith('D'));
     final allowAcross = matchAcross || (!matchAcross && !matchDown);
     final allowDown = matchDown || (!matchAcross && !matchDown);
 

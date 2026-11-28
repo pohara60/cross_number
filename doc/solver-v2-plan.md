@@ -238,6 +238,7 @@ const v2Puzzles = <String>{
   'puzzle3',
   'relationship',
   'snakes_and_ladders',
+  'splits',
   'sum_squares',
   'summingsquares',
   'thirty',
@@ -716,7 +717,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | relationship | 9.9 s | 9.6 s | Known mapping; many entries. |
 | simple_puzzle | 0 ms | 0 ms | Small; solved by propagation. |
 | snakes_and_ladders | 4.2 s | 526 ms | Custom grid; known mapping. |
-| splits | > 2 min | > 2 min | Definition verified; mapping search still exceeds 2 min. |
+| splits | > 2 min | 3.2 s | Orientation-hint fix and entry-MRV; answers verified. |
 | sum_squares | 1.0 s | 140 ms | Unknown mapping; single-value clues. |
 | summingsquares | 4.9 s | 3.0 s | Known mapping; expression propagation. |
 | thirty | > 2 min | 14.3 s | Two grids; fifteen-pair custom constraint. |
@@ -779,12 +780,39 @@ either engine.
   was checking the unclued clues' huge domains instead of the mapped entries; it now requires the
   two mapped unclued entries to be multiples of one other solved entry and rejects a wrong
   multiple. `test/splits_consistency_test.dart` verifies lengths, grid digits, the perfect
-  matching, the clue order and the multiple rule. The solver still exceeds two minutes in both
-  engines: the remaining blocker is the mapping search, not the data.
+  matching, the clue order and the multiple rule.
 
 The legacy engine is retained as a first-class option; nothing was retired.
 
-### Next: Phase 9
+### Phase 9 complete: splits mapping search
 
-- Optimise the `splits` mapping search (the definition and answers are verified).
+The `splits` mapping search now finds the verified solution in about 5 seconds under v2.
+
+Root cause: the clue-to-entry orientation heuristic treated any clue id starting or ending with
+`A` or `D` as an orientation hint. `splits` names its clues with single letters, so clue `D` was
+restricted to down entries and clue `A` to across entries. The verified mapping requires
+`D → A5` (across) and `A → D4` (down), so both engines pruned the only solution.
+
+- `PuzzleDefinition.clueHasOrientationHint` now ignores single-character ids. The legacy
+  `getPossibleEntriesForClues`/`getPossibleCluesForEntries` helpers, the v2 mapping `_compatible`
+  check and the adapter's conditional links all use it.
+- Added `MappingStrategy.entryMrv`: for puzzles with equal clue and entry counts, pick the unmapped
+  entry with the fewest compatible clue values, using the current grid digit domains, with
+  intersection degree as the tie-break.
+- `SolverV2` uses `entryMrv` for equal counts and keeps entry priority (with a clue-priority
+  fallback) for puzzles with surplus clues.
+- `test/solver_v2/expected_answers_test.dart` now checks the full `splits` mapping and every entry
+  answer. The consistency test from Phase 8 remains.
+
+`entryMrv` finds the solution in 124 mapping nodes; v2 reports about 2.7 s of mapping time and
+2.3 s of propagation. Legacy still exceeds two minutes because its mapping search has no equivalent
+MRV ordering, but it remains available with `--engine=legacy`.
+
+Exhaustive parity for `onesumamuse` is still too slow; it remains covered by the grid-consistency
+test.
+
+### Next: Phase 10
+
 - Add exhaustive-solution parity for `onesumamuse` if a bounded enumeration becomes practical.
+- Consider an MRV-based mapping order for the legacy engine so `splits` also finishes quickly
+  there.

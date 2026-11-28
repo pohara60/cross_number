@@ -489,13 +489,23 @@ class PuzzleDefinition {
     return b.toString();
   }
 
+  /// True when a clue id encodes an orientation hint.
+  ///
+  /// Single-letter ids such as `A` or `D` are clue labels, not orientation
+  /// hints; treating them as hints would wrongly restrict the mapping.
+  static bool clueHasOrientationHint(String id) {
+    if (id.length <= 1) return false;
+    return id.startsWith('A') || id.endsWith('A') || id.startsWith('D') || id.endsWith('D');
+  }
+
   /// For each clue in [unmappedClues], find the list of possible entries
   /// from [availableEntries] that match the clue's length and constraints.
   Map<Clue, List<Entry>> getPossibleEntriesForClues(List<Clue> unmappedClues, List<Entry> availableEntries) {
     final Map<Clue, List<Entry>> cluePossibleEntries = {};
     for (var clue in unmappedClues) {
-      var matchAcross = clue.id.startsWith('A') || clue.id.endsWith('A');
-      var matchDown = clue.id.startsWith('D') || clue.id.endsWith('D');
+      var hasHint = clueHasOrientationHint(clue.id);
+      var matchAcross = hasHint && (clue.id.startsWith('A') || clue.id.endsWith('A'));
+      var matchDown = hasHint && (clue.id.startsWith('D') || clue.id.endsWith('D'));
       if (!matchDown && !matchAcross) {
         // No heuristic mapping
         matchAcross = true;
@@ -547,8 +557,9 @@ class PuzzleDefinition {
     for (var entry in availableEntries) {
       final possibleClues = <Clue>[];
       for (var clue in unmappedClues) {
-        var matchAcross = clue.id.startsWith('A') || clue.id.endsWith('A');
-        var matchDown = clue.id.startsWith('D') || clue.id.endsWith('D');
+        var hasHint = clueHasOrientationHint(clue.id);
+        var matchAcross = hasHint && (clue.id.startsWith('A') || clue.id.endsWith('A'));
+        var matchDown = hasHint && (clue.id.startsWith('D') || clue.id.endsWith('D'));
         if (!matchDown && !matchAcross) {
           // No heuristic mapping
           matchAcross = true;

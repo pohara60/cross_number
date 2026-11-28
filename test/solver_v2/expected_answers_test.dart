@@ -9,6 +9,7 @@ import '../../puzzles/couples_differences.dart';
 import '../../puzzles/die_another_day.dart';
 import '../../puzzles/elementary_number_theory.dart';
 import '../../puzzles/onesumamuse.dart';
+import '../../puzzles/splits.dart';
 import '../../puzzles/thirty.dart';
 
 /// Parity against the published answers.
@@ -181,6 +182,45 @@ void main() {
         'R.D4': 6546,
       });
     }, timeout: Timeout(Duration(minutes: 3)));
+
+    test('splits', () {
+      final puzzle = splits();
+      final result = SolverV2(puzzle).solve();
+
+      expect(result.consistent, isTrue, reason: result.reason);
+      expect(result.solved, isTrue, reason: result.reason);
+      final solution = result.solutions.first;
+      for (final entry in puzzle.entries.values) {
+        expect(solution.values[entry.id], entry.answer, reason: entry.id);
+      }
+      expect(solution.clueEntries, {
+        'A': 'D4',
+        'B': 'D17',
+        'C': 'D3',
+        'D': 'A5',
+        'E': 'D18',
+        'F': 'A15',
+        'G': 'D16',
+        'H': 'A20',
+        'I': 'D6',
+        'K': 'A21',
+        'L': 'A11',
+        'M': 'A7',
+        'N': 'A8',
+        'O': 'A10',
+        'P': 'D13',
+        'Q': 'D5',
+        'R': 'D2',
+        'S': 'A17',
+        'T': 'A22',
+        'U': 'A19',
+        'V': 'A1',
+        'W': 'D14',
+        'X': 'D9',
+        'Y': 'A12',
+        'Z': 'D7',
+      });
+    }, timeout: Timeout(Duration(minutes: 2)));
   });
 }
 
