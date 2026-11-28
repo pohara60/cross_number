@@ -115,7 +115,31 @@ void registerPuzzleFunctions() {
 }
 
 void setAnswers(PuzzleDefinition puzzle) {
-  // puzzle.entries['A1']!.answer = 191;
+  puzzle.entries['A1']!.answer = 4111;
+  puzzle.entries['A5']!.answer = 171;
+  puzzle.entries['A7']!.answer = 924;
+  puzzle.entries['A8']!.answer = 1141;
+  puzzle.entries['A10']!.answer = 1153;
+  puzzle.entries['A11']!.answer = 883;
+  puzzle.entries['A12']!.answer = 21964;
+  puzzle.entries['A15']!.answer = 451;
+  puzzle.entries['A17']!.answer = 1217;
+  puzzle.entries['A19']!.answer = 2253;
+  puzzle.entries['A20']!.answer = 582;
+  puzzle.entries['A21']!.answer = 756;
+  puzzle.entries['A22']!.answer = 2222;
+  puzzle.entries['D2']!.answer = 1212;
+  puzzle.entries['D3']!.answer = 145;
+  puzzle.entries['D4']!.answer = 113;
+  puzzle.entries['D5']!.answer = 1186;
+  puzzle.entries['D6']!.answer = 748;
+  puzzle.entries['D7']!.answer = 91142;
+  puzzle.entries['D9']!.answer = 13872;
+  puzzle.entries['D13']!.answer = 1156;
+  puzzle.entries['D14']!.answer = 4182;
+  puzzle.entries['D16']!.answer = 525;
+  puzzle.entries['D17']!.answer = 132;
+  puzzle.entries['D18']!.answer = 252;
 }
 
 class SplitsConstraint extends PuzzleConstraint {
