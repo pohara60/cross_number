@@ -173,14 +173,12 @@ class Solver {
       // Base case: All expressables assigned. Check if it's a valid solution.
       if (isSolutionValid()) {
         tracer.logBacktrace('Backtracking: Solution found!');
-        if (callback != null) {
-          if (!callback()) {
-            tracer.logBacktrace('Backtracking: Callback returned false.');
-            return solutionCount; // Stop if callback returns false
-          }
-        }
-        tracer.printSolution(puzzle);
         solutionCount++;
+        tracer.printSolution(puzzle);
+        if (callback != null && !callback()) {
+          tracer.logBacktrace('Backtracking: Callback returned false.');
+          return solutionCount; // Stop if callback returns false
+        }
       } else {
         tracer.logBacktrace('Backtracking: Not a valid solution.');
       }
@@ -1258,16 +1256,14 @@ class Solver {
     if (unmappedEntries.isEmpty || availableClues.isEmpty) {
       if (isSolutionValid()) {
         tracer.logBacktrace('Backtracking: Solution found!');
-        if (callback != null) {
-          if (!callback()) {
-            tracer.logBacktrace('Backtracking: Callback returned false.');
-            return solutionCount;
-          }
-        }
+        solutionCount++;
         tracer.printSolution(puzzle);
         print(
             'Clue mapping: ${puzzle.clues.values.where((clue) => clue.entry != null).map((clue) => '${clue.id}->${clue.entry!.id}').join(', ')}');
-        solutionCount++;
+        if (callback != null && !callback()) {
+          tracer.logBacktrace('Backtracking: Callback returned false.');
+          return solutionCount;
+        }
       } else {
         // The mapping is complete but some entries (for example huge-domain
         // clues) still need values. Solve them with the known-mapping engine.
@@ -1467,16 +1463,14 @@ class Solver {
       // Base case: All entries have been mapped
       if (isSolutionValid()) {
         tracer.logBacktrace('Backtracking: Solution found!');
-        if (callback != null) {
-          if (!callback()) {
-            tracer.logBacktrace('Backtracking: Callback returned false.');
-            return solutionCount;
-          }
-        }
+        solutionCount++;
         tracer.printSolution(puzzle);
         print(
             'Clue mapping: ${puzzle.clues.values.where((c) => c.entry != null).map((clue) => '${clue.id}->${clue.entry!.id}').join(', ')}');
-        solutionCount++;
+        if (callback != null && !callback()) {
+          tracer.logBacktrace('Backtracking: Callback returned false.');
+          return solutionCount;
+        }
       } else {
         tracer.logBacktrace('Backtracking: Not a valid solution.');
       }
@@ -1585,17 +1579,14 @@ class Solver {
       // _solveKnownMapping(callback);
       if (isSolutionValid()) {
         tracer.logBacktrace('Backtracking: Solution found!');
-        if (callback != null) {
-          if (!callback()) {
-            tracer.logBacktrace('Backtracking: Callback returned false.');
-            return solutionCount; // Stop if callback returns false
-          }
-        }
+        solutionCount++;
         tracer.printSolution(puzzle);
         // Print mapping
         print('Clue mapping: ${puzzle.clues.values.map((clue) => '${clue.id}->${clue.entry?.id}').join(', ')}');
-
-        solutionCount++;
+        if (callback != null && !callback()) {
+          tracer.logBacktrace('Backtracking: Callback returned false.');
+          return solutionCount; // Stop if callback returns false
+        }
       } else {
         tracer.logBacktrace('Backtracking: Not a valid solution.');
       }

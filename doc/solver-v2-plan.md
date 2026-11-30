@@ -710,7 +710,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | elementary_number_theory | 2.0 s | 1.7 s | Fifteen statement filters on 5-digit entries. |
 | increasing_prime | 9.4 s | 9.4 s | Known mapping; search after propagation. |
 | mathematical_inspiration | 2.4 s | 2.2 s | Known mapping; expression propagation. |
-| onesumamuse | 24.0 s | 26.9 s | Reverse pairs; grid-consistent solution; multiple final states. |
+| onesumamuse | 23.7 s | 13.3 s | Clue reverse pairs enforced; multiple final states. |
 | primania | > 2 min | 1.9 s | Unknown mapping; 16 clues over 25 entries. |
 | puzzle2 | 4 ms | 3 ms | Multiple valid solutions. |
 | puzzle3 | 4.0 s | 2.0 s | Known mapping; expression propagation. |
@@ -830,7 +830,28 @@ test.
   grid-validated.
 - Full suite: 206 passed, 4 skipped.
 
-### Next: Phase 11
+### Phase 11 complete: One Sum Amuse clue reverse pairs
+
+`OneSumAmuseConstraint` now enforces the missing rule: the four clue pairs (I/II, III/IV, V/VI,
+VII/VIII) must have reverse-set related 3-digit numbers.
+
+- `pairsMatchValues` checks the four pairs: `{e,G,L}` reversed equals `{b,G',H+j}`, and so on for
+  the other three pairs.
+- `propagate` prunes direct entries whose reverse cannot match any possible value on the other side
+  of their pair. Ranges are used for the composite terms (`H+j`, `M-c`, `E+f+H`, `L-F`, `7D/12`,
+  `f-b/2`).
+- `checkSolution` enforces the rule at the leaf in both engines.
+- The per-pass propagation is gated to SolverV2 (`puzzle.isV2`); the legacy engine's search order
+  degrades when these domains are filtered during backtracking. Legacy still enforces the rule at
+  the leaf.
+
+Results: SolverV2 13.3 s, legacy 23.7 s; both find a solution satisfying all four pairs.
+`test/onesumamuse_test.dart` checks both engines and the negative case.
+
+Also fixed the legacy callback order: a solution stopped by the callback now counts and prints
+before the stop, and the CLI stops after the first solution like the v2 CLI.
+
+### Next: Phase 12
 
 - Add exhaustive-solution parity for `onesumamuse` if a bounded enumeration becomes practical.
 - Re-run the full two-engine benchmark after the shared leaf validation change.

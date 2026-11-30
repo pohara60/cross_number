@@ -125,7 +125,8 @@ void main(List<String> arguments) {
             ? MappingStrategy.entryMrv
             : MappingStrategy.cluePriority;
 
-    solver.solve(null, mappingStrategy);
+    // Stop after the first solution, matching the SolverV2 CLI.
+    solver.solve(() => false, mappingStrategy);
   } on FormatException catch (e) {
     print(e.message);
     print('');

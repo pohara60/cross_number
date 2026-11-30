@@ -199,17 +199,308 @@ void setAnswers(PuzzleDefinition puzzle) {
 }
 
 class OneSumAmuseConstraint extends PuzzleConstraint {
+  /// Entries that take part in the four clue pairs.
+  static const _scopeIds = {
+    'A',
+    'a',
+    'd',
+    'N',
+    'e',
+    'G',
+    'L',
+    'b',
+    'H',
+    'j',
+    'C',
+    'B',
+    'J',
+    'M',
+    'c',
+    'h',
+    'E',
+    'f',
+    'F',
+    'D',
+    'g',
+    'K',
+  };
+
+  @override
+  Set<String>? get scope => _scopeIds;
+
   @override
   void initialise(PuzzleDefinition puzzle, {bool trace = false}) {}
 
   @override
-  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
+  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) {
+    // SolverV2 uses the pair propagation; the legacy search order degrades when
+    // these domains are filtered during backtracking. The leaf check below
+    // enforces the rule in both engines.
+    if (!puzzle.isV2) return (true, false);
+    // Clues are given in pairs. In each pair the three 3-digit numbers of one
+    // clue are the reverses of the other clue's three numbers. The `G'` term
+    // already pairs G with its reverse, so each pair leaves two numbers on each
+    // side to relate.
+    var updated = false;
+
+    // I: (e, G, L), II: (b, G', H+j)
+    var (consistent, pairUpdated) = _propagatePair(
+      puzzle,
+      leftDirect: const ['e', 'L'],
+      rightDirect: const ['b'],
+      leftNumbers: [
+        _entryValues(puzzle, 'e'),
+        _entryValues(puzzle, 'G'),
+        _entryValues(puzzle, 'L'),
+      ],
+      rightNumbers: [
+        _entryValues(puzzle, 'b'),
+        _reversedValue(_entryValues(puzzle, 'G')),
+        _sumRange(puzzle, const ['H', 'j']),
+      ],
+    );
+    if (!consistent) return (false, true);
+    updated = updated || pairUpdated;
+
+    // III: (C, B, G), IV: (G', J, M-c)
+    (consistent, pairUpdated) = _propagatePair(
+      puzzle,
+      leftDirect: const ['C', 'B'],
+      rightDirect: const ['J'],
+      leftNumbers: [
+        _entryValues(puzzle, 'C'),
+        _entryValues(puzzle, 'B'),
+        _entryValues(puzzle, 'G'),
+      ],
+      rightNumbers: [
+        _reversedValue(_entryValues(puzzle, 'G')),
+        _entryValues(puzzle, 'J'),
+        _differenceRange(puzzle, 'M', 'c'),
+      ],
+    );
+    if (!consistent) return (false, true);
+    updated = updated || pairUpdated;
+
+    // V: (G, h, M), VI: (E+f+H, G', L-F)
+    (consistent, pairUpdated) = _propagatePair(
+      puzzle,
+      leftDirect: const ['h', 'M'],
+      rightDirect: const [],
+      leftNumbers: [
+        _entryValues(puzzle, 'G'),
+        _entryValues(puzzle, 'h'),
+        _entryValues(puzzle, 'M'),
+      ],
+      rightNumbers: [
+        _sumRange(puzzle, const ['E', 'f', 'H']),
+        _reversedValue(_entryValues(puzzle, 'G')),
+        _differenceRange(puzzle, 'L', 'F'),
+      ],
+    );
+    if (!consistent) return (false, true);
+    updated = updated || pairUpdated;
+
+    // VII: (7*D/12, G, g), VIII: (f-b/2, G', K)
+    (consistent, pairUpdated) = _propagatePair(
+      puzzle,
+      leftDirect: const ['g'],
+      rightDirect: const ['K'],
+      leftNumbers: [
+        _seventhRange(puzzle),
+        _entryValues(puzzle, 'G'),
+        _entryValues(puzzle, 'g'),
+      ],
+      rightNumbers: [
+        _halfDifferenceRange(puzzle, 'f', 'b'),
+        _reversedValue(_entryValues(puzzle, 'G')),
+        _entryValues(puzzle, 'K'),
+      ],
+    );
+    if (!consistent) return (false, true);
+    updated = updated || pairUpdated;
+
+    return (true, updated);
+  }
+
+  (bool, bool) _propagatePair(
+    PuzzleDefinition puzzle, {
+    required List<String> leftDirect,
+    required List<String> rightDirect,
+    required List<bool Function(int)> leftNumbers,
+    required List<bool Function(int)> rightNumbers,
+  }) {
+    var updated = false;
+    for (final id in leftDirect) {
+      final (consistent, changed) = _filterEntry(
+        puzzle,
+        id,
+        (value) => rightNumbers.any((test) => test(_reverse(value))),
+      );
+      if (!consistent) return (false, true);
+      updated = updated || changed;
+    }
+    for (final id in rightDirect) {
+      final (consistent, changed) = _filterEntry(
+        puzzle,
+        id,
+        (value) => leftNumbers.any((test) => test(_reverse(value))),
+      );
+      if (!consistent) return (false, true);
+      updated = updated || changed;
+    }
+    return (true, updated);
+  }
+
+  (bool, bool) _filterEntry(PuzzleDefinition puzzle, String id, bool Function(int) test) {
+    final entry = puzzle.entries[id];
+    if (entry == null) return (true, false);
+    final values = entry.possibleValues;
+    if (values == null) return (true, false);
+    final filtered = values.where(test).toSet();
+    if (filtered.length == values.length) return (true, false);
+    entry.possibleValues = filtered;
+    return (filtered.isNotEmpty, true);
+  }
+
+  /// Membership test for an entry's domain. A missing domain cannot prune.
+  bool Function(int) _entryValues(PuzzleDefinition puzzle, String id) {
+    final values = puzzle.entries[id]?.possibleValues;
+    if (values == null) return (_) => true;
+    return values.contains;
+  }
+
+  bool Function(int) _reversedValue(bool Function(int) test) {
+    return (value) => test(_reverse(value));
+  }
+
+  static int _minValue(Set<int> values) => values.reduce((a, b) => a < b ? a : b);
+
+  static int _maxValue(Set<int> values) => values.reduce((a, b) => a > b ? a : b);
+
+  /// Membership test for a sum of entries.
+  bool Function(int) _sumRange(PuzzleDefinition puzzle, List<String> ids) {
+    var min = 0;
+    var max = 0;
+    for (final id in ids) {
+      final values = puzzle.entries[id]?.possibleValues;
+      if (values == null || values.isEmpty) return (_) => true;
+      min += _minValue(values);
+      max += _maxValue(values);
+    }
+    return (value) => value >= min && value <= max;
+  }
+
+  /// Membership test for `left - right`.
+  bool Function(int) _differenceRange(PuzzleDefinition puzzle, String leftId, String rightId) {
+    final left = puzzle.entries[leftId]?.possibleValues;
+    final right = puzzle.entries[rightId]?.possibleValues;
+    if (left == null || right == null || left.isEmpty || right.isEmpty) return (_) => true;
+    final min = _minValue(left) - _maxValue(right);
+    final max = _maxValue(left) - _minValue(right);
+    return (value) => value >= min && value <= max;
+  }
+
+  /// Membership test for `7*D/12`.
+  bool Function(int) _seventhRange(PuzzleDefinition puzzle) {
+    final values = puzzle.entries['D']?.possibleValues;
+    if (values == null || values.isEmpty) return (_) => true;
+    final min = 7 * _minValue(values) ~/ 12;
+    final max = 7 * _maxValue(values) ~/ 12;
+    return (value) => value >= min && value <= max;
+  }
+
+  /// Membership test for `left - right/2`.
+  bool Function(int) _halfDifferenceRange(PuzzleDefinition puzzle, String leftId, String rightId) {
+    final left = puzzle.entries[leftId]?.possibleValues;
+    final right = puzzle.entries[rightId]?.possibleValues;
+    if (left == null || right == null || left.isEmpty || right.isEmpty) return (_) => true;
+    final min = _minValue(left) - _maxValue(right) ~/ 2;
+    final max = _maxValue(left) - _minValue(right) ~/ 2;
+    return (value) => value >= min && value <= max;
+  }
 
   @override
   (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
 
   @override
-  bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) => true;
+  bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) {
+    final values = <String, int>{};
+    for (final entry in puzzle.entries.values) {
+      final value = entry.solution;
+      if (value == null) return false;
+      values[entry.id] = value;
+    }
+    final matches = pairsMatchValues(values);
+    if (!matches && trace) {
+      print('OneSumAmuseConstraint: clue reverse pairs do not match');
+    }
+    return matches;
+  }
+
+  /// True when the four clue pairs satisfy the reverse-set rule.
+  static bool pairsMatch(PuzzleDefinition puzzle) {
+    final values = <String, int>{};
+    for (final entry in puzzle.entries.values) {
+      final value = entry.solution;
+      if (value == null) return false;
+      values[entry.id] = value;
+    }
+    return pairsMatchValues(values);
+  }
+
+  /// True when [values] satisfies the four clue pairs' reverse-set rule.
+  static bool pairsMatchValues(Map<String, int> values) {
+    int? value(String id) => values[id];
+    int? reversed(String id) {
+      final current = value(id);
+      return current == null ? null : _reverse(current);
+    }
+
+    bool match(List<int?> left, List<int?> right) {
+      if (left.any((element) => element == null) || right.any((element) => element == null)) {
+        return false;
+      }
+      final leftReversed = left.map((element) => _reverse(element!)).toSet();
+      final rightSet = right.map((element) => element!).toSet();
+      return leftReversed.length == rightSet.length && leftReversed.containsAll(rightSet);
+    }
+
+    final H = value('H');
+    final j = value('j');
+    final M = value('M');
+    final c = value('c');
+    final E = value('E');
+    final f = value('f');
+    final L = value('L');
+    final F = value('F');
+    final D = value('D');
+    final b = value('b');
+    final seventh = (D != null && D % 12 == 0) ? 7 * D ~/ 12 : null;
+    final halfDifference = (f != null && b != null && b % 2 == 0) ? f - b ~/ 2 : null;
+
+    return match(
+          [value('e'), value('G'), value('L')],
+          [value('b'), reversed('G'), (H != null && j != null) ? H + j : null],
+        ) &&
+        match(
+          [value('C'), value('B'), value('G')],
+          [reversed('G'), value('J'), (M != null && c != null) ? M - c : null],
+        ) &&
+        match(
+          [value('G'), value('h'), value('M')],
+          [
+            (E != null && f != null && H != null) ? E + f + H : null,
+            reversed('G'),
+            (L != null && F != null) ? L - F : null
+          ],
+        ) &&
+        match(
+          [seventh, value('G'), value('g')],
+          [halfDifference, reversed('G'), value('K')],
+        );
+  }
+
+  static int _reverse(int value) => int.parse(value.toString().split('').reversed.join(''));
 
   @override
   void onBacktrackingStart(PuzzleDefinition puzzle, {bool trace = false}) {}
