@@ -119,7 +119,11 @@ void main(List<String> arguments) {
       print(diagnose(puzzle));
     }
 
-    var mappingStrategy = puzzleName == 'allsquare' ? MappingStrategy.entryPriority : MappingStrategy.cluePriority;
+    final mappingStrategy = puzzleName == 'allsquare'
+        ? MappingStrategy.entryPriority
+        : puzzle.clues.length == puzzle.entries.length
+            ? MappingStrategy.entryMrv
+            : MappingStrategy.cluePriority;
 
     solver.solve(null, mappingStrategy);
   } on FormatException catch (e) {

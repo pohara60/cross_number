@@ -1,6 +1,7 @@
 import 'package:crossnumber/src/models/entry.dart';
 import 'package:crossnumber/src/models/expressable.dart';
 import 'package:crossnumber/src/models/puzzle_definition.dart';
+import 'package:crossnumber/src/solver.dart';
 import 'package:crossnumber/src/solver_v2/solver_v2.dart';
 import 'package:test/test.dart';
 
@@ -106,6 +107,23 @@ void main() {
       uncluedEntry.possibleValues = {999983};
       expect(constraint.checkSolution(puzzle), isFalse);
     });
+
+    test('legacy entry-MRV finds the verified solution', () {
+      final puzzle = splits();
+      Map<String, int>? values;
+      Solver(puzzle).solve(() {
+        values = {
+          for (final entry in puzzle.entries.values)
+            if (entry.solution != null) entry.id: entry.solution!,
+        };
+        return false;
+      }, MappingStrategy.entryMrv);
+
+      expect(values, isNotNull);
+      for (final entry in puzzle.entries.values) {
+        expect(values![entry.id], entry.answer, reason: entry.id);
+      }
+    }, timeout: Timeout(Duration(minutes: 2)));
   });
 }
 

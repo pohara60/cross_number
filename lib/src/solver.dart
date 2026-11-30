@@ -36,6 +36,7 @@ class SolverState {
 enum MappingStrategy {
   cluePriority,
   entryPriority,
+  entryMrv,
 }
 
 /// The main solver for cross number puzzles.
@@ -256,14 +257,19 @@ class Solver {
   ///
   /// This method will delegate to the appropriate solving strategy based on
   /// whether the clue-to-entry mapping is known.
-  void solve([bool Function()? callback, MappingStrategy strategy = MappingStrategy.entryPriority]) {
+  ///
+  /// When [strategy] is omitted, a bijection (equal clue and entry counts) uses
+  /// the MRV mapping order and other puzzles use entry priority.
+  void solve([bool Function()? callback, MappingStrategy? strategy]) {
     statistics.reset();
+    final mappingStrategy = strategy ??
+        (puzzle.clues.length == puzzle.entries.length ? MappingStrategy.entryMrv : MappingStrategy.entryPriority);
     final previousCheckAnswer = Expressable.checkAnswer;
     try {
       if (puzzle.mappingIsKnown) {
         _solveKnownMapping(callback, allowBacktracking);
       } else {
-        _solveUnknownMapping(callback, strategy);
+        _solveUnknownMapping(callback, mappingStrategy);
       }
     } finally {
       // Backtracking disables answer checking for speed. Restore the caller's
@@ -1169,6 +1175,11 @@ class Solver {
         solutionCount = _solveWithBacktrackingByEntry(
             entryGroups, 0, 0, unmappedClues, entryPossibleClues, solutionCount, callback);
         break;
+      case MappingStrategy.entryMrv:
+        Map<Entry, List<Clue>> entryPossibleClues = puzzle.getPossibleCluesForEntries(unmappedClues, availableEntries);
+        solutionCount = _solveWithBacktrackingByEntryMrv(
+            availableEntries, unmappedClues, entryPossibleClues, solutionCount, callback);
+        break;
     }
 
     stopwatch.stop();
@@ -1228,6 +1239,218 @@ class Solver {
     // Sort groups by size descending
     groups.sort((a, b) => b.length.compareTo(a.length));
     return groups;
+  }
+
+  /// Legacy MRV mapping search.
+  ///
+  /// Picks the unmapped entry with the fewest compatible clue values, using the
+  /// current grid digit domains. This mirrors SolverV2's `entryMrv` strategy and
+  /// keeps the legacy engine usable on jigsaw-style puzzles such as `splits`.
+  int _solveWithBacktrackingByEntryMrv(
+    List<Entry> entries,
+    List<Clue> availableClues,
+    Map<Entry, List<Clue>> entryPossibleClues,
+    int solutionCount,
+    bool Function()? callback,
+  ) {
+    statistics.mappingBacktrackingNodes++;
+    final unmappedEntries = entries.where((entry) => entry.clueId == null).toList();
+    if (unmappedEntries.isEmpty || availableClues.isEmpty) {
+      if (isSolutionValid()) {
+        tracer.logBacktrace('Backtracking: Solution found!');
+        if (callback != null) {
+          if (!callback()) {
+            tracer.logBacktrace('Backtracking: Callback returned false.');
+            return solutionCount;
+          }
+        }
+        tracer.printSolution(puzzle);
+        print(
+            'Clue mapping: ${puzzle.clues.values.where((clue) => clue.entry != null).map((clue) => '${clue.id}->${clue.entry!.id}').join(', ')}');
+        solutionCount++;
+      } else {
+        // The mapping is complete but some entries (for example huge-domain
+        // clues) still need values. Solve them with the known-mapping engine.
+        _solveKnownMapping(() {
+          solutionCount++;
+          return callback?.call() ?? true;
+        }, true);
+      }
+      return solutionCount;
+    }
+
+    Entry? chosenEntry;
+    List<Clue>? chosenClues;
+    var chosenOptions = 0;
+    var chosenDegree = 0;
+
+    for (final entry in unmappedEntries) {
+      final candidates = <Clue>[];
+      var options = 0;
+      for (final clue in entryPossibleClues[entry] ?? const <Clue>[]) {
+        if (!availableClues.contains(clue)) continue;
+        final values = _legacyCompatibleValues(clue, entry);
+        if (values == null) {
+          candidates.add(clue);
+          options += 1 << 20;
+          continue;
+        }
+        if (values.isEmpty) continue;
+        candidates.add(clue);
+        options += values.length;
+      }
+      if (candidates.isEmpty) return solutionCount;
+      final degree = entries.where((other) => other != entry && entry.intersects(other)).length;
+      final better = chosenEntry == null ||
+          options < chosenOptions ||
+          (options == chosenOptions && degree > chosenDegree) ||
+          (options == chosenOptions && degree == chosenDegree && entry.id.compareTo(chosenEntry.id) < 0);
+      if (better) {
+        chosenEntry = entry;
+        chosenClues = candidates;
+        chosenOptions = options;
+        chosenDegree = degree;
+      }
+    }
+
+    final entry = chosenEntry!;
+    for (final clue in chosenClues!) {
+      final clueValues = clue.possibleValues;
+      if (clueValues == null || clueValues.isEmpty) continue;
+
+      entry.clueId = clue.id;
+      clue.entry = entry;
+      try {
+        if (clueValues.length > _legacyStructuralThreshold) {
+          // Narrow a huge domain structurally and let the value search decide.
+          final mappedValues = clueValues
+              .map((value) => puzzle.mappingFunction == null ? value : puzzle.mappingFunction!(value))
+              .where((value) => value.toString().length == entry.length)
+              .where((value) => entry.possibleValues == null || entry.possibleValues!.contains(value))
+              .toSet();
+          if (mappedValues.isEmpty) continue;
+          final previousClueValues = clue.possibleValues;
+          final previousEntryValues = entry.possibleValues;
+          clue.possibleValues = Set.from(clueValues);
+          entry.possibleValues = mappedValues;
+          try {
+            solutionCount = _solveWithBacktrackingByEntryMrv(
+              entries,
+              availableClues.where((candidate) => candidate != clue).toList(),
+              entryPossibleClues,
+              solutionCount,
+              callback,
+            );
+          } finally {
+            clue.possibleValues = previousClueValues;
+            entry.possibleValues = previousEntryValues;
+          }
+        } else {
+          for (final value in clueValues) {
+            final entryValue = puzzle.mappingFunction == null ? value : puzzle.mappingFunction!(value);
+            if (entryValue.toString().length != entry.length) continue;
+            if (entry.possibleValues != null && !entry.possibleValues!.contains(entryValue)) continue;
+            if (!_legacyValueCompatible(entry, entryValue)) continue;
+
+            final previousClueValues = clue.possibleValues;
+            final previousEntryValues = entry.possibleValues;
+            clue.possibleValues = {value};
+            entry.possibleValues = {entryValue};
+            try {
+              solutionCount = _solveWithBacktrackingByEntryMrv(
+                entries,
+                availableClues.where((candidate) => candidate != clue).toList(),
+                entryPossibleClues,
+                solutionCount,
+                callback,
+              );
+            } finally {
+              clue.possibleValues = previousClueValues;
+              entry.possibleValues = previousEntryValues;
+            }
+          }
+        }
+      } finally {
+        entry.clueId = null;
+        clue.entry = null;
+      }
+    }
+
+    return solutionCount;
+  }
+
+  static const _legacyStructuralThreshold = 64;
+
+  /// Compatible clue values for [entry]. Null means the clue domain is huge and
+  /// should be narrowed structurally.
+  List<int>? _legacyCompatibleValues(Clue clue, Entry entry) {
+    final values = clue.possibleValues;
+    if (values == null) return const [];
+    if (values.length > _legacyStructuralThreshold) return null;
+    final result = <int>[];
+    for (final value in values) {
+      final entryValue = puzzle.mappingFunction == null ? value : puzzle.mappingFunction!(value);
+      if (entryValue.toString().length != entry.length) continue;
+      if (entry.possibleValues != null && !entry.possibleValues!.contains(entryValue)) continue;
+      if (!_legacyValueCompatible(entry, entryValue)) continue;
+      result.add(value);
+    }
+    return result;
+  }
+
+  /// Cheap digit-domain forward check against every intersecting entry.
+  bool _legacyValueCompatible(Entry entry, int value) {
+    final grid = _legacyGridFor(entry);
+    if (grid == null) return true;
+    final text = value.toString();
+    for (var index = 0; index < entry.length && index < text.length; index++) {
+      final digit = text.codeUnitAt(index) - 48;
+      final (row, col) = _legacyCellOf(entry, index);
+      if (row < 0 || row >= grid.rows || col < 0 || col >= grid.cols) continue;
+      final cell = grid.cells[row][col];
+      final Entry? other;
+      final int otherIndex;
+      switch (entry.orientation) {
+        case EntryOrientation.across:
+          other = cell.downEntry ?? cell.upEntry;
+          otherIndex = cell.downEntry != null ? cell.downIndex : cell.upIndex;
+        case EntryOrientation.down:
+        case EntryOrientation.up:
+          other = cell.acrossEntry;
+          otherIndex = cell.acrossIndex;
+      }
+      if (other == null || other.id == entry.id) continue;
+      final otherValues = other.possibleValues;
+      if (otherValues == null || otherValues.isEmpty) continue;
+      final compatible = otherValues.any((otherValue) {
+        final otherText = otherValue.toString();
+        return otherIndex >= 0 && otherIndex < otherText.length && otherText.codeUnitAt(otherIndex) - 48 == digit;
+      });
+      if (!compatible) return false;
+    }
+    return true;
+  }
+
+  static (int, int) _legacyCellOf(Entry entry, int index) {
+    return switch (entry.orientation) {
+      EntryOrientation.across => (entry.row, entry.col + index),
+      EntryOrientation.down => (entry.row + index, entry.col),
+      EntryOrientation.up => (entry.row - index, entry.col),
+    };
+  }
+
+  Grid? _legacyGridFor(Entry entry) {
+    for (final grid in puzzle.grids.values) {
+      if (entry.row < 0 || entry.row >= grid.rows || entry.col < 0 || entry.col >= grid.cols) continue;
+      final cell = grid.cells[entry.row][entry.col];
+      final resident = switch (entry.orientation) {
+        EntryOrientation.across => cell.acrossEntry,
+        EntryOrientation.down => cell.downEntry,
+        EntryOrientation.up => cell.upEntry,
+      };
+      if (resident?.id == entry.id) return grid;
+    }
+    return null;
   }
 
   int _solveWithBacktrackingByEntry(

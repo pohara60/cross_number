@@ -717,7 +717,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | relationship | 9.9 s | 9.6 s | Known mapping; many entries. |
 | simple_puzzle | 0 ms | 0 ms | Small; solved by propagation. |
 | snakes_and_ladders | 4.2 s | 526 ms | Custom grid; known mapping. |
-| splits | > 2 min | 3.2 s | Orientation-hint fix and entry-MRV; answers verified. |
+| splits | 4.6 s | 3.0 s | Single-letter clue ids; MRV in both engines. |
 | sum_squares | 1.0 s | 140 ms | Unknown mapping; single-value clues. |
 | summingsquares | 4.9 s | 3.0 s | Known mapping; expression propagation. |
 | thirty | > 2 min | 14.3 s | Two grids; fifteen-pair custom constraint. |
@@ -811,8 +811,26 @@ MRV ordering, but it remains available with `--engine=legacy`.
 Exhaustive parity for `onesumamuse` is still too slow; it remains covered by the grid-consistency
 test.
 
-### Next: Phase 10
+### Phase 10 complete: legacy leaf validation and MRV mapping
+
+- **Shared leaf validation.** `PuzzleDefinition.areGridIntersectionsConsistent()` checks every
+  solved entry pair at every shared cell. `isSolutionValid()` calls it, so the legacy engine now
+  rejects grid-inconsistent leaves instead of accepting them. `test/grid_validation_test.dart`
+  covers the positive and negative cases.
+- **Legacy `MappingStrategy.entryMrv`.** The legacy mapping search now has an MRV order: pick the
+  unmapped entry with the fewest compatible clue values using the current grid digit domains,
+  with intersection degree as the tie-break. It uses the cheap digit forward check and does not
+  copy all domains per value. When the mapping is complete but huge-domain clues still need
+  values, the base case runs the known-mapping solver for them.
+- **Legacy default.** `Solver.solve` chooses `entryMrv` when clue and entry counts are equal and
+  `entryPriority` otherwise. The CLI uses the same rule.
+- **`splits` now finishes quickly in both engines:** legacy 4.6 s, v2 3.0 s. The legacy MRV test is
+  in `test/splits_consistency_test.dart`; both engines find the verified answers.
+- **`onesumamuse`** remains at legacy 23.4 s / v2 26.6 s for the first solution; both are now
+  grid-validated.
+- Full suite: 206 passed, 4 skipped.
+
+### Next: Phase 11
 
 - Add exhaustive-solution parity for `onesumamuse` if a bounded enumeration becomes practical.
-- Consider an MRV-based mapping order for the legacy engine so `splits` also finishes quickly
-  there.
+- Re-run the full two-engine benchmark after the shared leaf validation change.

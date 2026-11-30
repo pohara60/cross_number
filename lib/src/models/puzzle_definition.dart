@@ -619,6 +619,40 @@ class PuzzleDefinition {
     return expressable;
   }
 
+  /// True when every solved entry agrees at every shared grid cell.
+  ///
+  /// This is a leaf check. Unclued entries can be skipped during propagation,
+  /// so the engines must verify the intersections once every entry is solved.
+  bool areGridIntersectionsConsistent() {
+    for (final grid in grids.values) {
+      for (var row = 0; row < grid.rows; row++) {
+        for (var col = 0; col < grid.cols; col++) {
+          final cell = grid.cells[row][col];
+          final parts = <({Entry entry, int index})>[
+            if (cell.acrossEntry != null) (entry: cell.acrossEntry!, index: cell.acrossIndex),
+            if (cell.downEntry != null) (entry: cell.downEntry!, index: cell.downIndex),
+            if (cell.upEntry != null) (entry: cell.upEntry!, index: cell.upIndex),
+          ];
+          if (parts.length < 2) continue;
+          int? digit;
+          for (final part in parts) {
+            final solution = part.entry.solution;
+            if (solution == null) return false;
+            final text = solution.toString();
+            if (part.index < 0 || part.index >= text.length) return false;
+            final current = text.codeUnitAt(part.index) - 48;
+            if (digit == null) {
+              digit = current;
+            } else if (digit != current) {
+              return false;
+            }
+          }
+        }
+      }
+    }
+    return true;
+  }
+
   bool isSolutionValid() {
     // Check if all expressables have a single value
     // print(
@@ -629,6 +663,9 @@ class PuzzleDefinition {
 
     // Check if all entries have a single value
     if (!entries.values.every((expressable) => expressable.isSolved)) {
+      return false;
+    }
+    if (!areGridIntersectionsConsistent()) {
       return false;
     }
 
