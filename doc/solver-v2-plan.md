@@ -710,7 +710,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | elementary_number_theory | 2.0 s | 1.7 s | Fifteen statement filters on 5-digit entries. |
 | increasing_prime | 9.4 s | 9.4 s | Known mapping; search after propagation. |
 | mathematical_inspiration | 2.4 s | 2.2 s | Known mapping; expression propagation. |
-| onesumamuse | 11.9 s | 13.1 s | Clue reverse pairs enforced; multiple final states. |
+| onesumamuse | 11.9 s | 13.1 s | Clue reverse pairs enforced; unique solution. |
 | primania | > 2 min | 1.9 s | Unknown mapping; 16 clues over 25 entries. |
 | puzzle2 | 54 ms | 32 ms | Multiple valid solutions. |
 | puzzle3 | 4.0 s | 2.0 s | Known mapping; expression propagation. |
@@ -846,7 +846,9 @@ VII/VIII) must have reverse-set related 3-digit numbers.
   the leaf.
 
 Results: SolverV2 13.3 s, legacy 23.7 s; both find a solution satisfying all four pairs.
-`test/onesumamuse_test.dart` checks both engines and the negative case.
+Exhaustive enumeration finds **exactly one** solution in both engines. The earlier multiple final
+states were caused by the missing reverse-pair rule. `test/onesumamuse_test.dart` now runs both
+engines exhaustively, asserts a single solution and checks the pairs, plus the negative case.
 
 Callback semantics: the legacy callback is a continue/stop signal. It is called after
 `isSolutionValid` (including `PuzzleConstraint.checkSolution`); the solution is recorded, printed

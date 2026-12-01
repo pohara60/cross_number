@@ -6,29 +6,40 @@ import '../puzzles/onesumamuse.dart';
 
 void main() {
   group('OneSumAmuse clue reverse pairs', () {
-    test('SolverV2 solves and satisfies the reverse pairs', () {
+    test('SolverV2 finds exactly one solution satisfying the reverse pairs', () {
       final puzzle = onesumamuse();
-      final result = SolverV2(puzzle).solve();
+      final result = SolverV2(
+        puzzle,
+        options: const SolveOptions(stopAfterFirstSolution: false),
+      ).solve();
 
       expect(result.consistent, isTrue, reason: result.reason);
       expect(result.solved, isTrue, reason: result.reason);
+      expect(result.searchComplete, isTrue, reason: result.reason);
+      expect(result.solutions, hasLength(1));
       expect(
-        OneSumAmuseConstraint.pairsMatchValues(result.solutions.first.values),
+        OneSumAmuseConstraint.pairsMatchValues(result.solutions.single.values),
         isTrue,
       );
     }, timeout: Timeout(Duration(minutes: 2)));
 
-    test('legacy solves and satisfies the reverse pairs', () {
+    test('the legacy engine finds exactly one solution satisfying the reverse pairs', () {
       final puzzle = onesumamuse();
+      final solver = Solver(puzzle);
       Map<String, int>? values;
-      Solver(puzzle).solve(() {
+      var count = 0;
+
+      solver.solve(() {
+        count++;
         values = {
           for (final entry in puzzle.entries.values)
             if (entry.solution != null) entry.id: entry.solution!,
         };
-        return false;
+        return true;
       });
 
+      expect(count, 1);
+      expect(solver.statistics.solutionsFound, 1);
       expect(values, isNotNull);
       expect(OneSumAmuseConstraint.pairsMatchValues(values!), isTrue);
     }, timeout: Timeout(Duration(minutes: 2)));
