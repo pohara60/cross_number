@@ -858,7 +858,15 @@ solution. Validation belongs to `PuzzleConstraint.checkSolution`;
 `test/solver_callback_test.dart` covers stop-after-first, full enumeration and
 constraint-before-callback. The legacy CLI stops after the first solution, matching v2.
 
-### Next: Phase 12
+### Phase 12 status
 
-- Add exhaustive-solution parity for `onesumamuse` if a bounded enumeration becomes practical.
-- Re-run the full two-engine benchmark after the shared leaf validation change.
+Phase 12 was a list of optional follow-ups rather than a required migration stage. Its substantive
+items are complete:
+
+- `onesumamuse` uniqueness: both engines enumerate exhaustively and find exactly one solution;
+  `test/onesumamuse_test.dart` asserts it.
+- The shared leaf-validation change and the callback semantics are covered by
+  `test/solver_callback_test.dart`, and the affected benchmark rows were re-measured.
+
+The only remaining item is optional housekeeping: re-run the full two-engine benchmark if the
+timings are needed again. It does not gate the migration.

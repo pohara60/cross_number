@@ -92,6 +92,14 @@ void main(List<String> arguments) {
       final result = solver.solve();
       print(result);
 
+      // Unknown-mapping puzzles only reveal the clue-to-entry mapping in the
+      // solution. Print it once, in the same form as the legacy engine.
+      if (result.solutions.isNotEmpty && result.solutions.first.clueEntries.isNotEmpty) {
+        final mapping =
+            result.solutions.first.clueEntries.entries.map((entry) => '${entry.key}->${entry.value}').join(', ');
+        print('Clue mapping: $mapping');
+      }
+
       for (final grid in puzzle.grids.values) {
         print(grid);
       }
