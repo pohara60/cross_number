@@ -133,6 +133,22 @@ void main() {
       expect(result.statistics.solutionsFound, 1);
     });
 
+    test('applyToPuzzle puts the searched solution back on the model', () {
+      final puzzle = searchFixture(requireSum: true);
+      final result = SolverV2(puzzle).solve();
+
+      // Search undoes its assignments, so the model is back at the root state.
+      expect(puzzle.variables['A']!.solution, isNull);
+      expect(puzzle.entries['A1']!.solution, isNull);
+
+      result.solutions.single.applyToPuzzle(puzzle);
+
+      expect(puzzle.variables['A']!.solution, 1);
+      expect(puzzle.variables['B']!.solution, 3);
+      expect(puzzle.clues['1A']!.solution, 13);
+      expect(puzzle.entries['A1']!.solution, 13);
+    });
+
     test('exhaustive search enumerates every solution', () {
       final puzzle = searchFixture();
       final result = SolverV2(

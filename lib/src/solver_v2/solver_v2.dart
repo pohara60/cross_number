@@ -48,6 +48,25 @@ class SolverSolution {
     );
   }
 
+  /// Writes this solution back to [puzzle].
+  ///
+  /// Search restores the puzzle's root domains when it finishes, so the
+  /// returned values are the authoritative answer. This helper is for display
+  /// and for callers that expect the model to hold the solution, as the legacy
+  /// engine leaves it after a successful search.
+  void applyToPuzzle(PuzzleDefinition puzzle) {
+    for (final entry in values.entries) {
+      puzzle.getExpressable(entry.key).possibleValues = {entry.value};
+    }
+    for (final mapping in clueEntries.entries) {
+      final clue = puzzle.clues[mapping.key];
+      final entry = puzzle.entries[mapping.value];
+      if (clue == null || entry == null) continue;
+      clue.entry = entry;
+      entry.clueId = clue.id;
+    }
+  }
+
   @override
   String toString() => values.entries.map((entry) => '${entry.key}=${entry.value}').join(', ');
 }

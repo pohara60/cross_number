@@ -92,6 +92,13 @@ void main(List<String> arguments) {
       final result = solver.solve();
       print(result);
 
+      // Search restores the root domains when it finishes. Put the first
+      // solution back on the model so the grid, entries and clues below show
+      // the answer instead of the unsolved domains.
+      if (result.solutions.isNotEmpty) {
+        result.solutions.first.applyToPuzzle(puzzle);
+      }
+
       // Unknown-mapping puzzles only reveal the clue-to-entry mapping in the
       // solution. Print it once, in the same form as the legacy engine.
       if (result.solutions.isNotEmpty && result.solutions.first.clueEntries.isNotEmpty) {

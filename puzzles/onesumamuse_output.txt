@@ -72,7 +72,7 @@ Engine: v2
 Engine: SolverV2
 Consistent: true
 Solved: true
-Statistics: SolverStatistics(propagation=13558ms, iterations=17, backtracking=5ms, nodes=3, values=9, solutions=1, completed=true), checks=240, removals=5573, firstEmptyDomain=H
+Statistics: SolverStatistics(propagation=13557ms, iterations=17, backtracking=5ms, nodes=3, values=9, solutions=1, completed=true), checks=240, removals=5573, firstEmptyDomain=H
 Solution: A=1217781, a=1161221, d=1109889, N=1029089, b=132, c=725, B=938, e=978, C=271, D=672, E=350, f=359, F=18, G=456, H=89, g=817, J=839, h=312, K=718, j=790, L=231, M=897
 
 +--+--+--+--+--+--+--+
@@ -80,7 +80,7 @@ Solution: A=1217781, a=1161221, d=1109889, N=1029089, b=132, c=725, B=938, e=978
 +  +--+  +--+  +--+  +
 | 1| 9  3  8| 2  7  1|
 +  +  +  +--+  +--+  +
-| 6  7  2| 3  5   | 0|
+| 6  7  2| 3  5  0| 0|
 +  +  +--+  +--+--+  +
 | 1  8| 4  5  6| 8  9|
 +  +--+--+  +--+  +  +
@@ -100,17 +100,17 @@ c: 725
 B: 938
 e: 978
 C: 271
-D: 2 values
-E: 9 values
+D: 672
+E: 350
 f: 359
 F: 18
 G: 456
-H: 9 values
+H: 89
 g: 817
 J: 839
 h: 312
 K: 718
-j: 9 values
+j: 790
 L: 231
 M: 897
 Clues:
