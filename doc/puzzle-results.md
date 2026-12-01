@@ -1,5 +1,8 @@
 # Puzzle Results
 
+End-to-end creation, verification and recording instructions: see
+[`puzzle-workflow.md`](puzzle-workflow.md).
+
 ## Two-engine runtime table
 
 Runtimes are the solver time reported inside each run; a run that does not finish within two
