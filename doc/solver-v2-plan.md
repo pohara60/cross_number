@@ -710,18 +710,18 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | elementary_number_theory | 2.0 s | 1.7 s | Fifteen statement filters on 5-digit entries. |
 | increasing_prime | 9.4 s | 9.4 s | Known mapping; search after propagation. |
 | mathematical_inspiration | 2.4 s | 2.2 s | Known mapping; expression propagation. |
-| onesumamuse | 23.7 s | 13.3 s | Clue reverse pairs enforced; multiple final states. |
+| onesumamuse | 11.9 s | 13.1 s | Clue reverse pairs enforced; multiple final states. |
 | primania | > 2 min | 1.9 s | Unknown mapping; 16 clues over 25 entries. |
-| puzzle2 | 4 ms | 3 ms | Multiple valid solutions. |
+| puzzle2 | 54 ms | 32 ms | Multiple valid solutions. |
 | puzzle3 | 4.0 s | 2.0 s | Known mapping; expression propagation. |
 | relationship | 9.9 s | 9.6 s | Known mapping; many entries. |
 | simple_puzzle | 0 ms | 0 ms | Small; solved by propagation. |
 | snakes_and_ladders | 4.2 s | 526 ms | Custom grid; known mapping. |
-| splits | 4.6 s | 3.0 s | Single-letter clue ids; MRV in both engines. |
+| splits | 2.6 s | 3.1 s | Single-letter clue ids; MRV in both engines. |
 | sum_squares | 1.0 s | 140 ms | Unknown mapping; single-value clues. |
 | summingsquares | 4.9 s | 3.0 s | Known mapping; expression propagation. |
 | thirty | > 2 min | 14.3 s | Two grids; fifteen-pair custom constraint. |
-| threes | 11.2 s | 1.0 s | Many valid solutions (7480). |
+| threes | 1.3 s | 1.0 s | Many valid solutions (7480). |
 | triples | 18.1 s | 21.2 s | Known mapping; many entries. |
 | twosquares | 28 ms | 25 ms | Known mapping; custom distinct constraint. |
 | wheels | 17.4 s | 16.8 s | Many variables and arithmetic constraints. |
@@ -848,8 +848,13 @@ VII/VIII) must have reverse-set related 3-digit numbers.
 Results: SolverV2 13.3 s, legacy 23.7 s; both find a solution satisfying all four pairs.
 `test/onesumamuse_test.dart` checks both engines and the negative case.
 
-Also fixed the legacy callback order: a solution stopped by the callback now counts and prints
-before the stop, and the CLI stops after the first solution like the v2 CLI.
+Callback semantics: the legacy callback is a continue/stop signal. It is called after
+`isSolutionValid` (including `PuzzleConstraint.checkSolution`); the solution is recorded, printed
+and counted; returning false stops the whole search. The old code returned from the current leaf
+only, so false did not actually stop the search, and no puzzle used the callback to veto a
+solution. Validation belongs to `PuzzleConstraint.checkSolution`;
+`test/solver_callback_test.dart` covers stop-after-first, full enumeration and
+constraint-before-callback. The legacy CLI stops after the first solution, matching v2.
 
 ### Next: Phase 12
 

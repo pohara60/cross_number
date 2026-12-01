@@ -63,6 +63,9 @@ class Solver {
   /// A flag to track if any updates were made in the last iteration of the solver.
   bool _updated = false;
 
+  /// True when the user callback asked to stop the search.
+  bool _stoppedByCallback = false;
+
   /// A map of variable names to the clues that depend on them.
   final Map<String, List<Clue>> _variableDependencies = {};
 
@@ -168,6 +171,7 @@ class Solver {
   }
 
   int _backtrack(List<Expressable> expressables, expressableIndex, int solutionCount, [bool Function()? callback]) {
+    if (_stoppedByCallback) return solutionCount;
     statistics.backtrackingNodes++;
     if (expressableIndex == expressables.length) {
       // Base case: All expressables assigned. Check if it's a valid solution.
@@ -176,6 +180,7 @@ class Solver {
         solutionCount++;
         tracer.printSolution(puzzle);
         if (callback != null && !callback()) {
+          _stoppedByCallback = true;
           tracer.logBacktrace('Backtracking: Callback returned false.');
           return solutionCount; // Stop if callback returns false
         }
@@ -243,6 +248,7 @@ class Solver {
       }
 
       _restoreState(savedState); // Undo the assignment and restore state
+      if (_stoppedByCallback) break;
     }
     return solutionCount;
   }
@@ -258,8 +264,14 @@ class Solver {
   ///
   /// When [strategy] is omitted, a bijection (equal clue and entry counts) uses
   /// the MRV mapping order and other puzzles use entry priority.
+  ///
+  /// [callback] is called once for every **validated** solution. Return `true`
+  /// to keep searching or `false` to stop after the recorded solution.
+  /// Validation belongs in [PuzzleConstraint.checkSolution]; the callback never
+  /// sees an invalid leaf.
   void solve([bool Function()? callback, MappingStrategy? strategy]) {
     statistics.reset();
+    _stoppedByCallback = false;
     final mappingStrategy = strategy ??
         (puzzle.clues.length == puzzle.entries.length ? MappingStrategy.entryMrv : MappingStrategy.entryPriority);
     final previousCheckAnswer = Expressable.checkAnswer;
@@ -337,10 +349,13 @@ class Solver {
     statistics.propagationTime = stopwatch.elapsed;
     statistics.propagationIterations = iteration;
     if (isSolutionValid()) {
-      if (callback != null) callback.call();
       statistics.solutionsFound = 1;
       tracer.printPuzzle(puzzle);
       tracer.log('Solve time: ${stopwatch.elapsedMilliseconds}ms');
+      if (callback != null && !callback()) {
+        _stoppedByCallback = true;
+        return;
+      }
     } else if (!valueBacktracking) {
       tracer.printPuzzle(puzzle);
       tracer.log('Solve time: ${stopwatch.elapsedMilliseconds}ms');
@@ -1131,6 +1146,7 @@ class Solver {
 
     // First, solve as much as possible without any mappings
     _solveKnownMapping(callback, false);
+    if (_stoppedByCallback) return;
 
     // Get unmapped clues and available entries
     final unmappedClues = puzzle.clues.values.where((c) => c.entry == null).toList();
@@ -1251,6 +1267,7 @@ class Solver {
     int solutionCount,
     bool Function()? callback,
   ) {
+    if (_stoppedByCallback) return solutionCount;
     statistics.mappingBacktrackingNodes++;
     final unmappedEntries = entries.where((entry) => entry.clueId == null).toList();
     if (unmappedEntries.isEmpty || availableClues.isEmpty) {
@@ -1261,6 +1278,7 @@ class Solver {
         print(
             'Clue mapping: ${puzzle.clues.values.where((clue) => clue.entry != null).map((clue) => '${clue.id}->${clue.entry!.id}').join(', ')}');
         if (callback != null && !callback()) {
+          _stoppedByCallback = true;
           tracer.logBacktrace('Backtracking: Callback returned false.');
           return solutionCount;
         }
@@ -1341,6 +1359,7 @@ class Solver {
             clue.possibleValues = previousClueValues;
             entry.possibleValues = previousEntryValues;
           }
+          if (_stoppedByCallback) break;
         } else {
           for (final value in clueValues) {
             final entryValue = puzzle.mappingFunction == null ? value : puzzle.mappingFunction!(value);
@@ -1364,12 +1383,14 @@ class Solver {
               clue.possibleValues = previousClueValues;
               entry.possibleValues = previousEntryValues;
             }
+            if (_stoppedByCallback) break;
           }
         }
       } finally {
         entry.clueId = null;
         clue.entry = null;
       }
+      if (_stoppedByCallback) break;
     }
 
     return solutionCount;
@@ -1458,6 +1479,7 @@ class Solver {
     int solutionCount,
     bool Function()? callback,
   ) {
+    if (_stoppedByCallback) return solutionCount;
     statistics.mappingBacktrackingNodes++;
     if (groupIndex == entryGroups.length) {
       // Base case: All entries have been mapped
@@ -1468,6 +1490,7 @@ class Solver {
         print(
             'Clue mapping: ${puzzle.clues.values.where((c) => c.entry != null).map((clue) => '${clue.id}->${clue.entry!.id}').join(', ')}');
         if (callback != null && !callback()) {
+          _stoppedByCallback = true;
           tracer.logBacktrace('Backtracking: Callback returned false.');
           return solutionCount;
         }
@@ -1549,11 +1572,13 @@ class Solver {
 
           // Backtrack values
           _restoreState(savedState);
+          if (_stoppedByCallback) break;
         }
 
         // Backtrack mapping
         currentEntry.clueId = null;
         clue.entry = null;
+        if (_stoppedByCallback) break;
       }
     }
 
@@ -1572,6 +1597,7 @@ class Solver {
     int solutionCount,
     bool Function()? callback,
   ) {
+    if (_stoppedByCallback) return solutionCount;
     statistics.mappingBacktrackingNodes++;
     if (unmappedClues.isEmpty) {
       // Base case: All expressables assigned. Check if it's a valid solution.
@@ -1584,6 +1610,7 @@ class Solver {
         // Print mapping
         print('Clue mapping: ${puzzle.clues.values.map((clue) => '${clue.id}->${clue.entry?.id}').join(', ')}');
         if (callback != null && !callback()) {
+          _stoppedByCallback = true;
           tracer.logBacktrace('Backtracking: Callback returned false.');
           return solutionCount; // Stop if callback returns false
         }
@@ -1677,11 +1704,13 @@ class Solver {
 
         // Backtrack values
         _restoreState(savedState);
+        if (_stoppedByCallback) break;
       }
 
       // Backtrack mapping
       entry.clueId = null;
       currentClue.entry = null;
+      if (_stoppedByCallback) break;
     }
 
     return solutionCount;
