@@ -1,0 +1,68 @@
+# Puzzle Results
+
+## Two-engine runtime table
+
+Runtimes are the solver time reported inside each run; a run that does not finish within two
+minutes is shown as `> 2 min`. Values are from the date of this phase and will vary with hardware.
+
+| Puzzle | Legacy | SolverV2 | Notes |
+|---|---|---|---|
+| abcd | 7.8 s | 8.0 s | Clue expressions and variables. |
+| after_nicholas | 3.5 s | 2.5 s | Known mapping; expression propagation. |
+| allsquare | 12.3 s | 1.9 s | Unknown mapping; 30 clues for 28 entries. |
+| all_square | 73 ms | 62 ms | Known mapping; many entries. |
+| asp | 653 ms | 579 ms | Known mapping; expression propagation. |
+| borderseries | > 2 min | 14.2 s | Four-term square sum; arithmetic sequence; two unclued entries. |
+| containing_pi | 827 ms | 168 ms | Known mapping; search after propagation. |
+| couples_differences | > 2 min | 11.9 s | Reverse pairs, 4-digit subtraction and conjunctions. |
+| die_another_day | 1.2 s | 816 ms | Three grids; dice-face table propagation. |
+| elementary_number_theory | 2.0 s | 1.7 s | Fifteen statement filters on 5-digit entries. |
+| increasing_prime | 9.4 s | 9.4 s | Known mapping; search after propagation. |
+| mathematical_inspiration | 2.4 s | 2.2 s | Known mapping; expression propagation. |
+| onesumamuse | 11.9 s | 13.1 s | Clue reverse pairs enforced; unique solution. |
+| primania | > 2 min | 1.9 s | Unknown mapping; 16 clues over 25 entries. |
+| puzzle2 | 54 ms | 32 ms | Multiple valid solutions. |
+| puzzle3 | 4.0 s | 2.0 s | Known mapping; expression propagation. |
+| relationship | 9.9 s | 9.6 s | Known mapping; many entries. |
+| simple_puzzle | 0 ms | 0 ms | Small; solved by propagation. |
+| snakes_and_ladders | 4.2 s | 526 ms | Custom grid; known mapping. |
+| splits | 2.6 s | 3.1 s | Single-letter clue ids; MRV in both engines. |
+| sum_squares | 1.0 s | 140 ms | Unknown mapping; single-value clues. |
+| summingsquares | 4.9 s | 3.0 s | Known mapping; expression propagation. |
+| thirty | > 2 min | 14.3 s | Two grids; fifteen-pair custom constraint. |
+| threes | 1.3 s | 1.0 s | Many valid solutions (7480). |
+| triples | 18.1 s | 21.2 s | Known mapping; many entries. |
+| twosquares | 28 ms | 25 ms | Known mapping; custom distinct constraint. |
+| wheels | 17.4 s | 16.8 s | Many variables and arithmetic constraints. |
+| yet_another_sudoku | 1.0 s | 876 ms | Sudoku constraints. |
+
+#### Puzzle properties that drive the difference
+
+- **Unknown clue-to-entry mapping** (`allsquare`, `primania`, `sum_squares`, `splits`): v2's
+  `MappingSolver` uses entry-priority with a node cap and a clue-priority fallback. Legacy uses
+  its own mapping search. v2 is much faster except for `splits`, where both engines struggle with
+  the two wide clues.
+- **Wide domains and arithmetic cross products** (`borderseries`, `couples_differences`): v2
+  bounds equality sides by the other side's range, pins conjunction/conditional variables and
+  projects filtered sums. Legacy still enumerates the cross product and times out.
+- **Unclued entries at grid intersections** (`borderseries`, `onesumamuse`, `allsquare`): v2 now
+  propagates an intersection when either side is active and validates every intersection at the
+  leaf. Legacy skips an intersection when either entry is unclued and does not validate at the
+  leaf. This fix also made `thirty` tractable in v2.
+- **Multiple solutions** (`puzzle2`, `threes`, `onesumamuse`): the table reports the first
+  solution. `puzzle2` and `threes` also have exhaustive entry-set parity tests; `onesumamuse` is
+  covered by a grid-consistency test rather than exhaustive parity.
+- **Custom constraints** (`thirty`, `die_another_day`, `borderseries`, `couples_differences`):
+  the custom rule can dominate propagation. `die_another_day` now propagates its dice-face
+  table, so it solves in about a second in both engines. `borderseries` has an engine-gated
+  exact progression constraint.
+- **Statement filters** (`elementary_number_theory`): fifteen negated generator/function
+  statements per entry. v2 evaluates a negated generator by membership and projects root `NOT`
+  over the remaining domain.
+- **Reverse pairs and conjunctions** (`couples_differences`, `onesumamuse`): the reverse operand
+  is inverted when the result is fixed, and conjunctions pin their shared variables.
+- **Multi-grid** (`thirty`, `die_another_day`): cross-grid references work in both engines; both
+  now have propagating custom constraints.
+- **Search-heavy known mapping** (`increasing_prime`, `relationship`, `triples`, `wheels`): both
+  engines spend most of their time in backtracking; v2 is similar or slightly slower on
+  `triples`.
