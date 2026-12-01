@@ -868,5 +868,5 @@ items are complete:
 - The shared leaf-validation change and the callback semantics are covered by
   `test/solver_callback_test.dart`, and the affected benchmark rows were re-measured.
 
-The only remaining item is optional housekeeping: re-run the full two-engine benchmark if the
-timings are needed again. It does not gate the migration.
+The only remaining items were housekeeping: re-run the full two-engine benchmark to update timings 
+and ensure that <puzzle>_output.txt has the puzzle output with solution. These are now complete.
