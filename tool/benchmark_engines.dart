@@ -147,4 +147,5 @@ const _notes = <String, String>{
   'twosquares': 'Known mapping; custom distinct constraint.',
   'wheels': 'Many variables and arithmetic constraints.',
   'yet_another_sudoku': 'Sudoku constraints.',
+  'yin_yang': 'Known mapping; global parity-connectivity leaf rule; unique solution.',
 };

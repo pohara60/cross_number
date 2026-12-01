@@ -28,6 +28,7 @@ import '../puzzles/triples.dart';
 import '../puzzles/twosquares.dart';
 import '../puzzles/wheels.dart';
 import '../puzzles/yet_another_sudoku.dart';
+import '../puzzles/yin_yang.dart';
 
 /// Every catalogue puzzle, keyed by its CLI name.
 final puzzleMap = <String, PuzzleDefinition Function()>{
@@ -59,6 +60,7 @@ final puzzleMap = <String, PuzzleDefinition Function()>{
   'twosquares': twosquares,
   'wheels': wheels,
   'yet_another_sudoku': yetAnotherSudoku,
+  'yin_yang': yinYang,
 };
 
 /// Puzzles that are known to solve with the features implemented in SolverV2.
@@ -95,4 +97,5 @@ const v2Puzzles = <String>{
   'twosquares',
   'wheels',
   'yet_another_sudoku',
+  'yin_yang',
 };

@@ -38,6 +38,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | twosquares | 28 ms | 25 ms | Known mapping; custom distinct constraint. |
 | wheels | 17.4 s | 16.8 s | Many variables and arithmetic constraints. |
 | yet_another_sudoku | 1.0 s | 876 ms | Sudoku constraints. |
+| yin_yang | 2.2 s | 1.8 s | Known mapping; global parity-connectivity leaf rule; unique solution. |
 
 #### Puzzle properties that drive the difference
 
@@ -59,6 +60,10 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
   the custom rule can dominate propagation. `die_another_day` now propagates its dice-face
   table, so it solves in about a second in both engines. `borderseries` has an engine-gated
   exact progression constraint.
+- **Global shading rules** (`yin_yang`): the parity of every entered digit fixes a two-colour
+  grid pattern, with both colours required to be orthogonally connected and no monochrome 2x2
+  block. This is checked at the leaf over the completed grid; both engines accept the same
+  unique solution.
 - **Statement filters** (`elementary_number_theory`): fifteen negated generator/function
   statements per entry. v2 evaluates a negated generator by membership and projects root `NOT`
   over the remaining domain.

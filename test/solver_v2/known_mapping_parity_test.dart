@@ -15,6 +15,7 @@ import '../../puzzles/triples.dart';
 import '../../puzzles/twosquares.dart';
 import '../../puzzles/wheels.dart';
 import '../../puzzles/yet_another_sudoku.dart';
+import '../../puzzles/yin_yang.dart';
 
 void main() {
   group('SolverV2 known-mapping puzzle parity', () {
@@ -30,6 +31,7 @@ void main() {
     _expectParity('twosquares', twosquares);
     _expectParity('wheels', wheels);
     _expectParity('yet_another_sudoku', yetAnotherSudoku);
+    _expectParity('yin_yang', yinYang);
   });
 }
 
