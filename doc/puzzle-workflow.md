@@ -119,6 +119,9 @@ still contains the published answer, and tests use it as the reference solution.
 whichever objects the source publishes them for. For an unknown mapping, that is often the entries
 after placement, and sometimes the clues as well.
 
+When the answer is known, as it will be when the puzzle is first created, set the answer for all
+entries and perhaps clues to null, so the user can easily update the answers when known.
+
 ### 1.6 Register the puzzle in the catalogue
 
 In `tool/puzzle_catalogue.dart`:
@@ -169,7 +172,7 @@ Some catalogue puzzles take the legacy engine longer than two minutes. `tool/ben
 reports those as `> 2 min`. In that case:
 
 - Do not claim legacy parity from a timed-out run.
-- Verify SolverV2 against the published answers stored in the puzzle file.
+- Verify SolverV2 against the published answers stored in the puzzle file, if available.
 - Record `> 2 min` in the results table and explain the limitation in the notes.
 
 A new puzzle should normally be made to solve in legacy as well. If it cannot, treat the timeout as
