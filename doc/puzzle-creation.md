@@ -129,6 +129,13 @@ Model this as an unknown mapping:
 The clue order is not the entry order. In Tetrahedral Die the mapping is
 `A->D6, B->D14, ..., T->A5`.
 
+### 3.4 A printed cell label may not start an entry
+
+Three Grids prints a bold `4` in the middle cell of each grid. It is not an entry:
+the cell is the second digit of `2dn`. The entry labels are only 1, 2, 3 and 5.
+Before adding a label to the template, check whether an across or down run starts
+there. If not, use a blank cell; do not create a spurious 1-cell entry.
+
 
 ## 4. Interpret the clue text
 
@@ -326,6 +333,28 @@ expressible as per-entry expressions. Implement them in a `PuzzleConstraint`:
 - Return `null` from `scope` when the rule reads the whole grid; otherwise list the
   expressables it touches.
 - Read digits from the completed grid cells, not from a hand-built string.
+
+### Multi-grid positional table constraints
+
+Three Grids uses the same entry positions in grids `A`, `B` and `C`. Entries at the
+same position satisfy:
+
+```text
+a + b is a square
+a + c is in {6, 66, 666}
+b + c is a prime
+```
+
+Model it with `gridNames: ['A', 'B', 'C']` and prefixed ids (`A.A1`, `B.A1`, ...).
+Implement a custom constraint:
+
+1. In `initialise`, set any per-position domains (here `1ac` squares and `5ac`
+   triangulars) and force propagation for every entry.
+2. In `propagate`, join the three domains. Loop over the tightest relation first:
+   `a + c` has only three allowed sums, so for each `a` there is at most one `c`;
+   then loop `b`. A naive cubic loop over three 900-value domains is too slow.
+3. In `checkSolution`, revalidate every positional relation and the distinctness of
+   all entries across all grids.
 
 ## 9. Verification checklist for a newly read puzzle
 

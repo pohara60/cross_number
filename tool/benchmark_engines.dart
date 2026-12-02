@@ -143,6 +143,7 @@ const _notes = <String, String>{
   'summingsquares': 'Known mapping; expression propagation.',
   'tetrahedral_die': 'Unknown mapping; 20 lettered clues for 20 entries; K derived from a 4-digit entry.',
   'thirty': 'Two grids; fifteen-pair custom constraint.',
+  'three_grids': 'Three grids; positional square/triangular/prime table constraint.',
   'threes': 'Many valid solutions (7480).',
   'triples': 'Known mapping; many entries.',
   'twosquares': 'Known mapping; custom distinct constraint.',

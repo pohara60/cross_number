@@ -11,6 +11,7 @@ import '../../puzzles/puzzle3.dart';
 import '../../puzzles/relationship.dart';
 import '../../puzzles/snakes_and_ladders.dart';
 import '../../puzzles/summingsquares.dart';
+import '../../puzzles/three_grids.dart';
 import '../../puzzles/triples.dart';
 import '../../puzzles/twosquares.dart';
 import '../../puzzles/what_a_year.dart';
@@ -28,6 +29,7 @@ void main() {
     _expectParity('relationship', relationship);
     _expectParity('snakes_and_ladders', snakesAndLadders);
     _expectParity('summingsquares', summingsquares);
+    _expectParity('three_grids', threeGrids);
     _expectParity('triples', triples);
     _expectParity('twosquares', twosquares);
     _expectParity('what_a_year', whatAYear);

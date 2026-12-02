@@ -34,6 +34,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | summingsquares | 4.9 s | 3.0 s | Known mapping; expression propagation. |
 | tetrahedral_die | 115 ms | 281 ms | Unknown mapping; 20 lettered clues for 20 entries; K derived from a 4-digit entry. |
 | thirty | > 2 min | 14.3 s | Two grids; fifteen-pair custom constraint. |
+| three_grids | 88 ms | 67 ms | Three grids; positional square/triangular/prime table constraint. |
 | threes | 1.3 s | 1.0 s | Many valid solutions (7480). |
 | triples | 18.1 s | 21.2 s | Known mapping; many entries. |
 | twosquares | 28 ms | 25 ms | Known mapping; custom distinct constraint. |

@@ -1,0 +1,75 @@
+Cross Number Solver v2 CLI
+Loading puzzle: three_grids
+Puzzle: Three Grids
+Grids: (A, B, C)
+Entries:{
+  A.A1:  900 {100..119,880 more,999}
+  A.D1:  900 {100..119,880 more,999}
+  A.D2:  90 {10..29,70 more,99}
+  A.D3:  900 {100..119,880 more,999}
+  A.A5:  900 {100..119,880 more,999}
+  B.A1:  900 {100..119,880 more,999}
+  B.D1:  900 {100..119,880 more,999}
+  B.D2:  90 {10..29,70 more,99}
+  B.D3:  900 {100..119,880 more,999}
+  B.A5:  900 {100..119,880 more,999}
+  C.A1:  900 {100..119,880 more,999}
+  C.D1:  900 {100..119,880 more,999}
+  C.D2:  90 {10..29,70 more,99}
+  C.D3:  900 {100..119,880 more,999}
+  C.A5:  900 {100..119,880 more,999}
+}
+Clues:{
+}
+Variables:{
+}
+
+Puzzle: Three Grids
+Engine: v2
+Engine: SolverV2
+Consistent: true
+Solved: true
+Statistics: SolverStatistics(propagation=54ms, iterations=3, completed=true), checks=53, removals=5814
+Solution: A.A1=441, A.D1=454, A.D2=40, A.D3=135, A.A5=435, B.A1=784, B.D1=771, B.D2=81, B.D3=490, B.A5=190, C.A1=225, C.D1=212, C.D2=26, C.D3=531, C.A5=231
+
+A
++--+--+--+
+| 4  4  1|
++  +  +  +
+| 5| 0| 3|
++  +--+  +
+| 4  3  5|
++--+--+--+
+B
++--+--+--+
+| 7  8  4|
++  +  +  +
+| 7| 1| 9|
++  +--+  +
+| 1  9  0|
++--+--+--+
+C
++--+--+--+
+| 2  2  5|
++  +  +  +
+| 1| 6| 3|
++  +--+  +
+| 2  3  1|
++--+--+--+
+Entries:
+A.A1: 441
+A.D1: 454
+A.D2: 40
+A.D3: 135
+A.A5: 435
+B.A1: 784
+B.D1: 771
+B.D2: 81
+B.D3: 490
+B.A5: 190
+C.A1: 225
+C.D1: 212
+C.D2: 26
+C.D3: 531
+C.A5: 231
+Clues:
