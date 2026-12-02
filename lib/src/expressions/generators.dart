@@ -558,6 +558,18 @@ class GeneratorRegistry {
   }
 }
 
+/// Squares with exactly [length] digits, from the shared square generator.
+Set<int> squaresOfLength(int length) => _valuesOfLength(GeneratorRegistry().get('square')!, length);
+
+/// Triangular numbers with exactly [length] digits, from the shared generator.
+Set<int> triangularsOfLength(int length) => _valuesOfLength(GeneratorRegistry().get('triangular')!, length);
+
+Set<int> _valuesOfLength(Generator generator, int length) {
+  final min = pow(10, length - 1).toInt();
+  final max = pow(10, length).toInt() - 1;
+  return generator.getValues(min, max).toSet();
+}
+
 /// An error thrown when a generator encounters an error.
 class GeneratorException implements Exception {
   String? msg;

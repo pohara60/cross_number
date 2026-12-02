@@ -40,11 +40,13 @@ The same 3x3 grid is used for A, B and C.
   {6,66,666}, b+c prime.
 - The grid's printed 4 marks the middle cell, which is the second digit of 2dn,
   not an entry; it is omitted from the entry template.
+- Reuses the shared `isSquare`, `isTriangular` and `isPrime` monadics, and
+  `squaresOfLength` / `triangularsOfLength` from `generators.dart`.
  */
 
 // ignore_for_file: unused_import
-import 'dart:math';
-
+import 'package:crossnumber/src/expressions/generators.dart';
+import 'package:crossnumber/src/expressions/monadic.dart';
 import 'package:crossnumber/src/models/puzzle_constraint.dart';
 import 'package:crossnumber/src/models/puzzle_definition.dart';
 
@@ -98,26 +100,6 @@ void setAnswers(PuzzleDefinition puzzle) {
   }
 }
 
-bool isSquare(int value) {
-  final root = sqrt(value).round();
-  return root * root == value;
-}
-
-bool isTriangular(int value) {
-  final discriminant = 8 * value + 1;
-  final root = sqrt(discriminant).round();
-  return root * root == discriminant && (root - 1) % 2 == 0;
-}
-
-bool isPrime(int value) {
-  if (value < 2) return false;
-  if (value.isEven) return value == 2;
-  for (var divisor = 3; divisor * divisor <= value; divisor += 2) {
-    if (value % divisor == 0) return false;
-  }
-  return true;
-}
-
 class ThreeGridsConstraint extends PuzzleConstraintBase {
   static const positions = ['A1', 'A5', 'D1', 'D2', 'D3'];
   static const triangularSums = {6, 66, 666};
@@ -131,8 +113,8 @@ class ThreeGridsConstraint extends PuzzleConstraintBase {
       for (final position in positions) {
         puzzle.entries['$grid.$position']!.forcePropagation = true;
       }
-      puzzle.entries['$grid.A1']!.possibleValues = _squaresOfLength(3);
-      puzzle.entries['$grid.A5']!.possibleValues = _triangularsOfLength(3);
+      puzzle.entries['$grid.A1']!.possibleValues = squaresOfLength(3);
+      puzzle.entries['$grid.A5']!.possibleValues = triangularsOfLength(3);
     }
   }
 
@@ -211,26 +193,5 @@ class ThreeGridsConstraint extends PuzzleConstraintBase {
       }
     }
     return true;
-  }
-
-  Set<int> _squaresOfLength(int length) {
-    final min = pow(10, length - 1).toInt();
-    final max = pow(10, length).toInt() - 1;
-    final values = <int>{};
-    for (var root = sqrt(min).ceil(); root * root <= max; root++) {
-      values.add(root * root);
-    }
-    return values;
-  }
-
-  Set<int> _triangularsOfLength(int length) {
-    final min = pow(10, length - 1).toInt();
-    final max = pow(10, length).toInt() - 1;
-    final values = <int>{};
-    for (var n = 1; n * (n + 1) ~/ 2 <= max; n++) {
-      final value = n * (n + 1) ~/ 2;
-      if (value >= min) values.add(value);
-    }
-    return values;
   }
 }

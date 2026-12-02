@@ -34,11 +34,12 @@ There is no clue list. Every entry is a square whose digit sum is also a square.
 - A puzzle may have no clues at all: the entries are defined by a property.
 - Setting each entry's `possibleValues` in `initialise` and forcing grid
   propagation is enough; no expression constraints are needed.
+- Reuses the shared `isSquare` / `digitSum` monadics and `squaresOfLength`.
  */
 
 // ignore_for_file: unused_import
-import 'dart:math';
-
+import 'package:crossnumber/src/expressions/generators.dart';
+import 'package:crossnumber/src/expressions/monadic.dart';
 import 'package:crossnumber/src/models/puzzle_constraint.dart';
 import 'package:crossnumber/src/models/puzzle_definition.dart';
 
@@ -95,13 +96,6 @@ void setAnswers(PuzzleDefinition puzzle) {
   }
 }
 
-int digitSum(int value) => value.toString().split('').map(int.parse).reduce((a, b) => a + b);
-
-bool isSquare(int value) {
-  final root = sqrt(value).round();
-  return root * root == value;
-}
-
 /// Every entry is a square whose digit sum is also a square.
 class WhatAYearConstraint extends PuzzleConstraintBase {
   @override
@@ -110,14 +104,7 @@ class WhatAYearConstraint extends PuzzleConstraintBase {
   @override
   void initialise(PuzzleDefinition puzzle, {bool trace = false}) {
     for (final entry in puzzle.entries.values) {
-      final min = pow(10, entry.length - 1).toInt();
-      final max = pow(10, entry.length).toInt() - 1;
-      final values = <int>{};
-      for (var root = sqrt(min).ceil(); root * root <= max; root++) {
-        final square = root * root;
-        if (isSquare(digitSum(square))) values.add(square);
-      }
-      entry.possibleValues = values;
+      entry.possibleValues = squaresOfLength(entry.length).where((square) => isSquare(digitSum(square))).toSet();
       entry.forcePropagation = true;
     }
   }

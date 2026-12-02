@@ -1,3 +1,4 @@
+import 'package:crossnumber/src/expressions/monadic.dart';
 import 'package:crossnumber/src/models/puzzle_diagnostics.dart';
 import 'package:crossnumber/src/solver.dart';
 import 'package:crossnumber/src/solver_v2/solver_v2.dart';

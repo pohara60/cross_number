@@ -306,6 +306,24 @@ These cost time on Yin Yang:
   which set the rule actually applies to.
 - Domains for `n`-digit entries exclude leading zero automatically.
 
+### Reuse the shared monadics and generators
+
+Before adding a helper to a puzzle file, check the shared expression registries:
+
+- `monadic.dart` provides `isSquare`, `isTriangular`, `isPrime` and `digitSum`,
+  backed by the cached generators.
+- `generators.dart` provides `squaresOfLength(n)` and `triangularsOfLength(n)`,
+  which return the generated values with exactly `n` digits.
+- The `#square`, `#triangular`, `#prime`, `#fibonacci` and other generators, and
+  the `$digitsum`, `$digitproduct`, `$multiple` and other monadics, are available
+  through the normal expression syntax.
+
+Reuse these rather than copying the logic into a puzzle. Add a puzzle-local
+function only when the behaviour is unique to that puzzle and unlikely to be
+reused, such as `firstdigit` in Yin Yang or `split` in Splits. If a helper is
+generally useful, add it to `monadic.dart` or `generators.dart` so the next
+puzzle can reuse it.
+
 ## 7. Ordering and diagnostics details
 
 - `OrderingConstraint(allClues: true)` follows the **insertion order** of the clues
