@@ -32,6 +32,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | splits | 2.6 s | 3.1 s | Single-letter clue ids; MRV in both engines. |
 | sum_squares | 1.0 s | 140 ms | Unknown mapping; single-value clues. |
 | summingsquares | 4.9 s | 3.0 s | Known mapping; expression propagation. |
+| tetrahedral_die | 115 ms | 281 ms | Unknown mapping; 20 lettered clues for 20 entries; K derived from a 4-digit entry. |
 | thirty | > 2 min | 14.3 s | Two grids; fifteen-pair custom constraint. |
 | threes | 1.3 s | 1.0 s | Many valid solutions (7480). |
 | triples | 18.1 s | 21.2 s | Known mapping; many entries. |

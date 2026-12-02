@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 import '../../puzzles/allsquare.dart';
 import '../../puzzles/primania.dart';
 import '../../puzzles/sum_squares.dart';
+import '../../puzzles/tetrahedral_die.dart';
 
 /// Parity checks for puzzles whose clue-to-entry mapping is not known in
 /// advance.
@@ -81,6 +82,37 @@ void main() {
       };
       for (final entry in expectedEntries.entries) {
         expect(solution[entry.key], entry.value, reason: entry.key);
+      }
+    }, timeout: Timeout(Duration(minutes: 3)));
+
+    test('tetrahedral_die matches legacy', () {
+      final legacyPuzzle = tetrahedralDie();
+      Map<String, int>? legacyValues;
+      Solver(legacyPuzzle).solve(() {
+        legacyValues = {
+          for (final expressable in [
+            ...legacyPuzzle.clues.values,
+            ...legacyPuzzle.entries.values,
+          ])
+            if (expressable.solution != null) expressable.id: expressable.solution!,
+        };
+        return false;
+      });
+      expect(legacyValues, isNotNull, reason: 'legacy found no solution');
+
+      final puzzle = tetrahedralDie();
+      final result = SolverV2(puzzle).solve();
+
+      expect(result.consistent, isTrue, reason: result.reason);
+      expect(result.solved, isTrue, reason: result.reason);
+      expect(result.mappingUsed, isTrue);
+
+      final solution = result.solutions.first.values;
+      for (final expressable in [
+        ...puzzle.clues.values,
+        ...puzzle.entries.values,
+      ]) {
+        expect(solution[expressable.id], legacyValues![expressable.id], reason: expressable.id);
       }
     }, timeout: Timeout(Duration(minutes: 3)));
 

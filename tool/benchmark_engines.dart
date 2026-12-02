@@ -141,6 +141,7 @@ const _notes = <String, String>{
   'splits': 'Single-letter clue ids; MRV in both engines.',
   'sum_squares': 'Unknown mapping; single-value clues.',
   'summingsquares': 'Known mapping; expression propagation.',
+  'tetrahedral_die': 'Unknown mapping; 20 lettered clues for 20 entries; K derived from a 4-digit entry.',
   'thirty': 'Two grids; fifteen-pair custom constraint.',
   'threes': 'Many valid solutions (7480).',
   'triples': 'Known mapping; many entries.',

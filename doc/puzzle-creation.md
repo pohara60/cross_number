@@ -65,8 +65,9 @@ Dependencies are poppler's `pdftoppm` and Pillow.
 - Render the page and look at it when a boundary is ambiguous.
 - Map the wall maps to the template: a thick boundary is `|` (across) or `--`
   (down); a thin boundary is `:` (across) or `::` (down).
-- Every multi-cell run of thin boundaries is an entry. Its length must appear in the
-  clue list, and every down run must correspond to a down clue of the same length.
+- Every multi-cell run of thin boundaries is an entry. Its length must be one the puzzle
+  allows: either a printed clue length, or one of the entry lengths the grid provides when
+  the puzzle gives no lengths.
 
 ## 3. Numbering
 ### 3.1 Entries are normally `A1`/`D1`, clues are `1A`/`1D`
@@ -112,6 +113,22 @@ or even alphabetic characters (if these are not used for entries).
 In these cases, the entry and clue names used in the puzzle definition do not
 follow the `A1`/`1A` convention, but use the alphabetic/roman number specified.
 
+### 3.3 Grid numbering may be "for reference only"
+
+Tetrahedral Die labels its grid entries 1-16 but letters its clues A-T. The printed
+numbers identify entries, not clues, and the puzzle says so explicitly: *Grid numbering
+is for reference only.* Do not pair entry 1 with clue A unless the puzzle says to.
+
+Model this as an unknown mapping:
+
+- keep the grid labels as the entry ids (`A1`, `D1`, ...);
+- define the lettered clues separately;
+- set `mappingIsKnown: false`;
+- let the mapping search pair the clues with the entries.
+
+The clue order is not the entry order. In Tetrahedral Die the mapping is
+`A->D6, B->D14, ..., T->A5`.
+
 
 ## 4. Interpret the clue text
 
@@ -151,6 +168,45 @@ Yin Yang examples:
 The equality reading fails immediately for `1 see 14dn`: it would give
 `14dn = 14dn x 19dn + 8ac`, which has no positive 2-digit solution.
 
+### Clue answers of more than one length
+
+A clue does not always determine a single length. In Tetrahedral Die the clue is a
+4-digit die roll, partitioned three ways; each partition gives a different entry, and
+the three candidates can have different lengths:
+
+```text
+A = 2211  ->  88, 105, 44      (2- and 3-digit candidates)
+D = 1122  ->  44, 60, 88       (all 2-digit, so length 2 is safe)
+```
+
+Rules:
+
+- Set `Clue.length` only when **every** candidate has the same length. A single
+  length on a mixed clue would discard valid entries.
+- Put the exact candidate set in `possibleValues`, usually in the custom
+  constraint's `initialise`, and filter it to the lengths actually present in the
+  grid.
+- Do not confuse the 4-digit clue text with the answer. The answer is the derived
+  entry, and that is what ordering and mapping use.
+
+### A clue derived from an entry
+
+Tetrahedral Die has no die-roll clue for K. Instead, one of the 4-digit entries is
+used as K's clue: K is a partition of that entry's value. This is not a simple
+expression because the source is whichever 4-digit entry fits.
+
+A workable model:
+
+1. Give K an initial domain containing every partition of every value that could be
+   a 4-digit entry (the 4-digit candidates of the other clues), filtered to grid
+   lengths.
+2. At the leaf, require K's value to be a partition of one of the 4-digit entries,
+   excluding the entry K itself is mapped to.
+3. Let ordering and mapping narrow the candidates; do not hard-code the source.
+
+The leaf rule is enough for correctness. Add propagation only if the mapping search
+becomes slow.
+
 ## 5. When to define entries and when to define clues
 
 Use the simplest model that keeps the clue-to-entry mapping visible and the rules
@@ -180,7 +236,9 @@ entry. Entries that are genuinely unclued, or only referred to by another clue, 
 
 Choose this when clues need their own values, lengths or identities:
 
-- the mapping is unknown, so `mappingIsKnown: false` and each clue needs a `length`;
+- the mapping is unknown, so `mappingIsKnown: false`; give each clue a `length` only when
+  all of its derived answers share one length, otherwise leave `length` null and supply the
+  exact `possibleValues`;
 - the answer is transformed before entry, for example a jumble or derangement:
   define the clue as the answer and the entry with the transformation, such as
   `$derange 1A` in `all_square`;
@@ -223,7 +281,20 @@ These cost time on Yin Yang:
   which set the rule actually applies to.
 - Domains for `n`-digit entries exclude leading zero automatically.
 
-## 7. Global grid rules
+## 7. Ordering and diagnostics details
+
+- `OrderingConstraint(allClues: true)` follows the **insertion order** of the clues
+  map, not lexicographic id order. Insert the clues in the order the puzzle states
+  (A, B, ..., T).
+- "Given in ascending order of their answers" means the derived entry values, not
+  the clue text or the 4-digit die rolls.
+- An unknown-mapping puzzle normally reports diagnostics warnings such as
+  "unconstrained entries" and "clues without constraints". `splits` reports the same.
+  Do not treat those warnings as modelling errors when the entries are intentionally
+  unmapped and the clue domains are supplied in `initialise`. The real checks are a
+  unique solution, legacy parity and the `Clue mapping:` line.
+
+## 8. Global grid rules
 
 Rules such as Yin/Yang shading, connectivity, regions or "no 2x2 block" are not
 expressible as per-entry expressions. Implement them in a `PuzzleConstraint`:
@@ -234,9 +305,10 @@ expressible as per-entry expressions. Implement them in a `PuzzleConstraint`:
   expressables it touches.
 - Read digits from the completed grid cells, not from a hand-built string.
 
-## 8. Verification checklist for a newly read puzzle
+## 9. Verification checklist for a newly read puzzle
 
-- `--diagnostics` reports no warnings; intentional omissions are marked.
+- `--diagnostics` reports no unexpected warnings. Unknown-mapping entry/clue warnings are
+  expected; intentional omissions are marked.
 - Legacy and SolverV2 both solve.
 - The first SolverV2 solution matches the published answers.
 - For a unique puzzle, search completes and finds exactly one solution.

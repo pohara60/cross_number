@@ -21,6 +21,7 @@ import '../puzzles/simple_puzzle.dart';
 import '../puzzles/snakes_and_ladders.dart';
 import '../puzzles/splits.dart';
 import '../puzzles/sum_squares.dart';
+import '../puzzles/tetrahedral_die.dart';
 import '../puzzles/summingsquares.dart';
 import '../puzzles/thirty.dart';
 import '../puzzles/threes.dart';
@@ -54,6 +55,7 @@ final puzzleMap = <String, PuzzleDefinition Function()>{
   'splits': splits,
   'sum_squares': sumsquares,
   'summingsquares': summingsquares,
+  'tetrahedral_die': tetrahedralDie,
   'thirty': thirty,
   'threes': threes,
   'triples': triples,
@@ -91,6 +93,7 @@ const v2Puzzles = <String>{
   'splits',
   'sum_squares',
   'summingsquares',
+  'tetrahedral_die',
   'thirty',
   'threes',
   'triples',

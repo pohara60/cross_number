@@ -241,6 +241,7 @@ const v2Puzzles = <String>{
   'splits',
   'sum_squares',
   'summingsquares',
+  'tetrahedral_die',
   'thirty',
   'threes',
   'triples',
@@ -260,8 +261,8 @@ it runs on the legacy solver.
 | 2 | Grid intersections | `all_square`, `asp`, `twosquares`, `summingsquares`, `couples_differences`, `increasing_prime`, `triples`, `elementary_number_theory`, `containing_pi`, `yet_another_sudoku` |
 | 3 | Distinctness, ordering | `sum_squares`, `splits`, `allsquare`, `primania` |
 | 4 | Search | Puzzles that need backtracking after propagation |
-| 5 | Unknown mapping | `allsquare`, `primania`, `sum_squares`, `splits`, `borderseries` |
-| 6 | Custom constraints | `snakes_and_ladders`, `containing_pi`, `yet_another_sudoku`, `couples_differences`, `relationship`, `borderseries`, `triples`, `elementary_number_theory`, `yin_yang` |
+| 5 | Unknown mapping | `allsquare`, `primania`, `sum_squares`, `splits`, `borderseries`, `tetrahedral_die` |
+| 6 | Custom constraints | `snakes_and_ladders`, `containing_pi`, `yet_another_sudoku`, `couples_differences`, `relationship`, `borderseries`, `triples`, `elementary_number_theory`, `yin_yang`, `tetrahedral_die` |
 | 7 | Multi-grid | `thirty`, `die_another_day` |
 | 8 | Table/reverse pair | `onesumamuse`, `triples`, `snakes_and_ladders` |
 
@@ -483,6 +484,8 @@ Tests:
   - `allsquare` matches legacy entry by entry;
   - `sum_squares` and `primania` match the published answers, because legacy does not finish them
     in reasonable time.
+  - `tetrahedral_die` matches legacy for all letters and entries, and the K referral is checked
+    at the leaf.
 
 Migrated in this phase: `allsquare`, `primania`, `sum_squares`.
 
