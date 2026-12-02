@@ -60,7 +60,7 @@ Dependencies are poppler's `pdftoppm` and Pillow.
 
 ### Check the result
 
-- The inferred entry labels must match the printed clue numbers. That is the main
+- The inferred entry labels *may* match the printed clue numbers (see section 5). That is the main
   cross-check that walls and continuations were classified correctly.
 - Render the page and look at it when a boundary is ambiguous.
 - Map the wall maps to the template: a thick boundary is `|` (across) or `--`
@@ -68,7 +68,8 @@ Dependencies are poppler's `pdftoppm` and Pillow.
 - Every multi-cell run of thin boundaries is an entry. Its length must appear in the
   clue list, and every down run must correspond to a down clue of the same length.
 
-## 3. Numbering: entries are `A1`/`D1`, clues are `1A`/`1D`
+## 3. Numbering
+### 3.1 Entries are normally `A1`/`D1`, clues are `1A`/`1D`
 
 A cell label such as `1` creates:
 
@@ -97,6 +98,20 @@ object carries the value you mean. See section 5.
 The numeric labels in the grid template determine which entries the grid creates. The
 optional `entries` map overrides those entries and supplies their constraints; it does
 not change the numbering.
+
+### 3.2 Entries may be  `A`/`a`, clues may be `I`/`II`
+
+The grid may number entries using alphabetic characters, with uppercase for
+Across, and lowercase for Down. In such cases the clues may have to be mapped to
+the entries, or they may provide constraints involving entry references, which
+use the entry character labels.
+
+When clues do not map directly to entries, they may be numbered with roman numerals,
+or even alphabetic characters (if these are not used for entries).
+
+In these cases, the entry and clue names used in the puzzle definition do not
+follow the `A1`/`1A` convention, but use the alphabetic/roman number specified.
+
 
 ## 4. Interpret the clue text
 
