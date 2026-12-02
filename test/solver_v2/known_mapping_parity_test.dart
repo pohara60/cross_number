@@ -7,6 +7,7 @@ import '../../puzzles/after_nicholas.dart';
 import '../../puzzles/containing_pi.dart';
 import '../../puzzles/increasing_prime.dart';
 import '../../puzzles/mathematical_inspiration.dart';
+import '../../puzzles/nren_n.dart';
 import '../../puzzles/puzzle3.dart';
 import '../../puzzles/relationship.dart';
 import '../../puzzles/snakes_and_ladders.dart';
@@ -25,6 +26,7 @@ void main() {
     _expectParity('containing_pi', containingPi);
     _expectParity('increasing_prime', increasingPrimes);
     _expectParity('mathematical_inspiration', mathematicalInspiration);
+    _expectParity('nren_n', nrenN);
     _expectParity('puzzle3', puzzle3);
     _expectParity('relationship', relationship);
     _expectParity('snakes_and_ladders', snakesAndLadders);

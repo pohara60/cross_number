@@ -324,6 +324,21 @@ reused, such as `firstdigit` in Yin Yang or `split` in Splits. If a helper is
 generally useful, add it to `monadic.dart` or `generators.dart` so the next
 puzzle can reuse it.
 
+### Transformation puzzles
+
+NrenN makes each entry a function of a clue answer: either
+`answer + reverse(answer)` or `answer * reverse(answer)`, with the entry length
+selecting which.
+
+- Put the whole transformation on the entry: `$nren (answer expression)`.
+- Register a puzzle-local monadic `nren` that computes both candidates and keeps
+  only those inside the entry's `min`/`max` range.
+- Reuse the shared `reverse` helper from `monadic.dart`.
+- No separate clue objects are needed; the entry expression is the whole rule.
+
+This is a good case for a puzzle-local function: the sum-or-product transform is
+specific to NrenN and unlikely to be reused.
+
 ### Letter-permutation puzzles
 
 Ascending Selfies makes 20 letters a permutation of 1..20 and writes 24 clues as

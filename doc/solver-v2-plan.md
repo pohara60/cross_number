@@ -233,6 +233,7 @@ const v2Puzzles = <String>{
   'elementary_number_theory',
   'increasing_prime',
   'mathematical_inspiration',
+  'nren_n',
   'onesumamuse',
   'primania',
   'puzzle2',
@@ -448,6 +449,7 @@ Verified known-mapping parity against legacy on the first solution:
 | `yin_yang` | yes | 28/28 entries match |
 | `what_a_year` | no | 15/15 entries match |
 | `three_grids` | no | 15/15 entries match |
+| `nren_n` | no | 25/25 entries match |
 | `ascending_selfies` | no | 24/24 clues and 24/24 entries match |
 
 `puzzle2` and `threes` have multiple valid solutions. Phase 4 adds exhaustive-solution parity for

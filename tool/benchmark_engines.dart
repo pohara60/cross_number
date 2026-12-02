@@ -132,6 +132,7 @@ const _notes = <String, String>{
   'elementary_number_theory': 'Fifteen statement filters on 5-digit entries.',
   'increasing_prime': 'Known mapping; search after propagation.',
   'mathematical_inspiration': 'Known mapping; expression propagation.',
+  'nren_n': 'Eight-prime letter values; entry is answer +/- reverse; \$nren monadic.',
   'onesumamuse': 'Clue reverse pairs enforced; unique solution.',
   'primania': 'Unknown mapping; 16 clues over 25 entries.',
   'puzzle2': 'Multiple valid solutions.',

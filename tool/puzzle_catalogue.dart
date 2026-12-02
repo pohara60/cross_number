@@ -13,6 +13,7 @@ import '../puzzles/die_another_day.dart';
 import '../puzzles/elementary_number_theory.dart';
 import '../puzzles/increasing_prime.dart';
 import '../puzzles/mathematical_inspiration.dart';
+import '../puzzles/nren_n.dart';
 import '../puzzles/onesumamuse.dart';
 import '../puzzles/primania.dart';
 import '../puzzles/puzzle2.dart';
@@ -49,6 +50,7 @@ final puzzleMap = <String, PuzzleDefinition Function()>{
   'elementary_number_theory': elementaryNumberTheory,
   'increasing_prime': increasingPrimes,
   'mathematical_inspiration': mathematicalInspiration,
+  'nren_n': nrenN,
   'onesumamuse': onesumamuse,
   'primania': primania,
   'puzzle2': puzzle2,
@@ -91,6 +93,7 @@ const v2Puzzles = <String>{
   'elementary_number_theory',
   'increasing_prime',
   'mathematical_inspiration',
+  'nren_n',
   'onesumamuse',
   'primania',
   'puzzle2',

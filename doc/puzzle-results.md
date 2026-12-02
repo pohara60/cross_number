@@ -23,6 +23,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | elementary_number_theory | 2.0 s | 1.7 s | Fifteen statement filters on 5-digit entries. |
 | increasing_prime | 9.4 s | 9.4 s | Known mapping; search after propagation. |
 | mathematical_inspiration | 2.4 s | 2.2 s | Known mapping; expression propagation. |
+| nren_n | 2.6 s | 2.5 s | Eight-prime letter values; entry is answer ± reverse; `$nren` monadic. |
 | onesumamuse | 11.9 s | 13.1 s | Clue reverse pairs enforced; unique solution. |
 | primania | > 2 min | 1.9 s | Unknown mapping; 16 clues over 25 entries. |
 | puzzle2 | 54 ms | 32 ms | Multiple valid solutions. |
