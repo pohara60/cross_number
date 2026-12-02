@@ -348,9 +348,9 @@ arithmetic over those letters.
   the letter assignment is not unique. The preamble's statement that the letters
   in numerical order spell a message breaks the tie; encode that message check as
   a final filter/leaf rule.
-- The evaluator currently fails on some repeated-variable plus chains with a large
-  left operand, for example `16384 + U + U`. Write the same arithmetic as
-  `3*U + R^U * U^R`, keeping the large product last.
+- Large-left repeated-variable sums such as `16384 + U + U` and
+  `R^U * U^R + U + U + U` are covered by the evaluator's operand-range
+  inversion. `test/evaluator_test.dart` keeps a regression test for them.
 
 ## 7. Ordering and diagnostics details
 

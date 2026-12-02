@@ -115,7 +115,7 @@ PuzzleDefinition ascendingSelfies() {
     ('C21', r'E*E*E', 4),
     ('C22', r'C*M*M*M', 4),
     ('C23', r'R^U * U^R', 5),
-    ('C24', r'3*U + R^U * U^R', 5),
+    ('C24', r'R^U * U^R + U + U + U', 5),
   ];
 
   final puzzle = PuzzleDefinition.fromString(

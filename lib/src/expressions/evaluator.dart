@@ -406,6 +406,20 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
       leftMin = min > lo ? min : lo;
       leftMax = max < hi ? max : hi;
       if (leftMin > leftMax) return const [];
+    } else if (expression.operator.type == TokenType.PLUS && _isRangeReliable(rightExpression)) {
+      // left + right = result, so left is in
+      // [min - rightMax, max - rightMin].
+      final (lo, hi) = _expressionRange(rightExpression, min, max);
+      leftMin = min - hi;
+      leftMax = max - lo;
+      if (leftMin > leftMax) return const [];
+    } else if (expression.operator.type == TokenType.MINUS && _isRangeReliable(rightExpression)) {
+      // left - right = result, so left is in
+      // [min + rightMin, max + rightMax].
+      final (lo, hi) = _expressionRange(rightExpression, min, max);
+      leftMin = min + lo;
+      leftMax = max + hi;
+      if (leftMin > leftMax) return const [];
     } else {
       // TODO If child nodes only have one value, then we can compute it and use that value to compuute the min/max for the other side.
       leftMin = -arbitraryLimit;
@@ -841,6 +855,34 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
     final negative = value < 0;
     final reversed = int.parse(value.abs().toString().split('').reversed.join(''));
     return negative ? -reversed : reversed;
+  }
+
+  /// Whether [_expressionRange] gives a true bound for [expression].
+  ///
+  /// Unknown nodes fall back to the caller's range, which is not a bound for an
+  /// operand of a sum or difference. Only use the operand range inversion when
+  /// the node's range is exact.
+  bool _isRangeReliable(Expression expression) {
+    if (expression is NumberExpression) return true;
+    if (expression is VariableExpression) return true;
+    if (expression is GridReferenceExpression) return true;
+    if (expression is GroupingExpression) return _isRangeReliable(expression.expression);
+    if (expression is UnaryExpression) {
+      return expression.operator.type == TokenType.MINUS && _isRangeReliable(expression.right);
+    }
+    if (expression is BinaryExpression) {
+      final left = _isRangeReliable(expression.left);
+      final right = _isRangeReliable(expression.right);
+      switch (expression.operator.type) {
+        case TokenType.PLUS:
+        case TokenType.MINUS:
+        case TokenType.STAR:
+          return left && right;
+        default:
+          return false;
+      }
+    }
+    return false;
   }
 
   /// The possible value range of [expression] inside `[min, max]`.

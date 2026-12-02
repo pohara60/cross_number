@@ -53,11 +53,12 @@ BRINK CLUMP WAVED GHOST   (intended)
 BRINK CPUML WAVED GHOST   (L/P swapped)
 ```
 
-## Evaluator workaround
+## Evaluator note
 
-The C24 clue is `R^U U^R + U + U + U`. The evaluator returns no result for
-`16384 + U + U` and similar large-left repeated-variable plus chains. Writing the
-same arithmetic as `3*U + R^U * U^R` evaluates correctly.
+The C24 clue is `R^U U^R + U + U + U`. The evaluator previously returned no
+result for `16384 + U + U` and similar large-left repeated-variable plus chains.
+The operand-range inversion now handles them, and `test/evaluator_test.dart` keeps
+the regression test; the clue can use its literal form.
 
 ## Verification
 

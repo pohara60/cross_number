@@ -126,6 +126,40 @@ void main() {
       final evaluatedResult = evaluator.evaluateExpression(expression, ['A'], min: 1, max: 999);
       expect(evaluatedResult.map((r) => r.value), unorderedEquals([21, 543]));
     });
+
+    test('evaluates a large left operand with a repeated variable', () {
+      final puzzle = PuzzleDefinition(
+        name: 'test',
+        grids: {},
+        entries: {},
+        clues: {},
+        variables: {
+          'U': Variable('U', {8}),
+          'R': Variable('R', {2}),
+        },
+      );
+
+      for (final (text, expected) in [
+        ('16384 + U + U', 16400),
+        ('16384 + U + 8', 16400),
+        ('16384 + 8 + U', 16400),
+        ('U + U + 16384', 16400),
+        ('16384 - U - U', 16368),
+        ('16384 - U - 8', 16368),
+        ('16384 - 8 - U', 16368),
+        ('R^U * U^R', 16384),
+        ('R^U * U^R + U + U + U', 16408),
+      ]) {
+        final expression = Parser(text).parse();
+        final results = Evaluator(puzzle).evaluateExpression(
+          expression,
+          ['R', 'U'],
+          min: 0,
+          max: 1000000,
+        );
+        expect(results.map((result) => result.value), [expected], reason: text);
+      }
+    });
   });
   group('Relational Operators', () {
     test('Less Than Operator', () {
