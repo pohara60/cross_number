@@ -329,26 +329,25 @@ puzzle can reuse it.
 Ascending Selfies makes 20 letters a permutation of 1..20 and writes 24 clues as
 arithmetic over those letters.
 
-- Model each letter as a `Variable` over 1..20; the default distinct constraint
-  makes them a permutation.
+- **The printed letter before each clue is the grid entry number it maps to.**
+  This is the key to the puzzle. Derive the letter domains from the grid and the
+  clue-length classes:
+  - a label appearing in both the 2- and 3-digit clue groups must be a grid
+    number with both a 2-digit and a 3-digit entry (1, 3, 13, 18 here);
+  - a 4-digit-only label must be a number whose entries are all 4-digit (9, 14);
+  - a 5-digit-only label must be a number whose entries are all 5-digit (2, 8);
+  - the remaining 2-digit-only labels are the 2-digit entry numbers that are not
+    also 3-digit (4, 10, 11, 12, 17, 20), and similarly for 3-digit-only.
+- Set those domains in `initialise`. No search over 20! is needed; the engine's
+  expression, ordering and mapping constraints solve the rest.
 - Juxtaposition is multiplication (`BW` is `B*W`); a superscript is
   exponentiation (`R^U * U^R`).
-- Clues are sorted ascending. When the grid's entry-length counts are known, the
-  sorted clue lengths are fixed by position: 10 two-digit, 10 three-digit,
-  2 four-digit and 2 five-digit here.
+- Clues sorted ascending plus known entry-length counts fix the clue lengths by
+  position: 10 two-digit, 10 three-digit, 2 four-digit and 2 five-digit here.
 - Check for symmetries. Ascending Selfies has L and P symmetric in every clue, so
   the letter assignment is not unique. The preamble's statement that the letters
   in numerical order spell a message breaks the tie; encode that message check as
   a final filter/leaf rule.
-- A general-purpose search over 20! is impractical. A puzzle-specific pre-solve
-  constraint can enumerate the letter assignments with forward checking, then set
-  each variable and clue domain to the union of the surviving assignments. The
-  engine's mapping solver then selects the assignment that fits the grid.
-- If the pre-solve uses fast local clue closures for speed, validate them against
-  the parsed `ExpressionConstraint` expressions before trusting them.
-- Disable `Expressable.checkAnswer` while experimenting with temporary domains.
-  The legacy engine checks it on every `possibleValues` assignment; V2 disables it
-  during solving.
 - The evaluator currently fails on some repeated-variable plus chains with a large
   left operand, for example `16384 + U + U`. Write the same arithmetic as
   `3*U + R^U * U^R`, keeping the large product last.

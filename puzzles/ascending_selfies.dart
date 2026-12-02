@@ -55,19 +55,19 @@ The 24 clue values are ordered, and the grid has 10 two-digit, 10 three-digit,
 
 ## Lessons Learned
 
+- The printed letter before each clue is the grid entry number it maps to.
+  That fixes each letter's domain from the grid: 1/3/13/18 have both a
+  2- and 3-digit entry, 9/14 are the 4-digit entries, 2/8 the 5-digit
+  entries, and the rest are the 2- or 3-digit-only entry numbers.
 - Letters are `Variable`s over 1..20 with the default distinct-variable
   constraint; juxtaposition in the clue text means multiplication.
 - Superscripts are exponentiation: `R^U * U^R`.
 - When clues are sorted ascending and the grid's entry-length counts are known,
   the sorted clue lengths are fixed by position.
+- L and P are symmetric; the stated message breaks the tie.
  */
 
-// ignore_for_file: unused_import
-import 'dart:math';
-
-import 'package:crossnumber/src/expressions/evaluator.dart';
 import 'package:crossnumber/src/models/clue.dart';
-import 'package:crossnumber/src/models/expressable.dart';
 import 'package:crossnumber/src/models/expression_constraint.dart';
 import 'package:crossnumber/src/models/ordering_constraint.dart';
 import 'package:crossnumber/src/models/puzzle_constraint.dart';
@@ -142,61 +142,43 @@ PuzzleDefinition ascendingSelfies() {
 /// Solves the 20-letter permutation before the engine maps clue values to the
 /// grid. The expressions give 24 strictly increasing clue values; forward
 /// checking on the letter domains is enough to make the mapping tractable.
-int _intPowCapped(int base, int exponent) {
-  var result = 1;
-  for (var i = 0; i < exponent; i++) {
-    result *= base;
-    if (result > 100000) return 100001;
-  }
-  return result;
-}
-
-int _powerProduct(Map<String, int> a) {
-  final rp = _intPowCapped(a['R']!, a['U']!);
-  final up = _intPowCapped(a['U']!, a['R']!);
-  if (rp > 100000 || up > 100000) return 0;
-  return rp * up;
-}
-
-class _ClueSpec {
-  final List<String> vars;
-  final int Function(Map<String, int>) evaluate;
-  final int length;
-
-  const _ClueSpec(this.vars, this.evaluate, this.length);
-}
-
-final _clueSpecs = <_ClueSpec>[
-  _ClueSpec(['B', 'W'], (a) => a['B']! * a['W']!, 2),
-  _ClueSpec(['O'], (a) => a['O']!, 2),
-  _ClueSpec(['K', 'W', 'U'], (a) => a['K']! * a['W']! - a['U']!, 2),
-  _ClueSpec(['G', 'I'], (a) => a['G']! * a['I']!, 2),
-  _ClueSpec(['N', 'V'], (a) => a['N']! * a['V']!, 2),
-  _ClueSpec(['A', 'K'], (a) => a['A']! * a['K']!, 2),
-  _ClueSpec(['H', 'N'], (a) => a['H']! * a['N']!, 2),
-  _ClueSpec(['L', 'P', 'R'], (a) => a['L']! * a['P']! + a['R']!, 2),
-  _ClueSpec(['I', 'R', 'V'], (a) => a['I']! * a['R']! * a['V']!, 2),
-  _ClueSpec(['N', 'T'], (a) => a['N']! * a['T']!, 2),
-  _ClueSpec(['C', 'O'], (a) => a['C']! * a['O']!, 3),
-  _ClueSpec(['A', 'B', 'C', 'R'], (a) => a['A']! * a['B']! * a['C']! * a['R']!, 3),
-  _ClueSpec(['I', 'L', 'P'], (a) => a['I']! * a['L']! * a['P']!, 3),
-  _ClueSpec(['E', 'G', 'R'], (a) => a['E']! * a['G']! * a['R']! - a['R']!, 3),
-  _ClueSpec(['I', 'N', 'R', 'S'], (a) => a['I']! * a['N']! * a['R']! * a['S']!, 3),
-  _ClueSpec(['C', 'V'], (a) => a['C']! * a['C']! * a['V']!, 3),
-  _ClueSpec(['D', 'N', 'U'], (a) => a['D']! * a['N']! * a['U']!, 3),
-  _ClueSpec(['C', 'K', 'T'], (a) => a['C']! * a['K']! * a['T']!, 3),
-  _ClueSpec(['I', 'S', 'V'], (a) => a['I']! * a['S']! * a['V']!, 3),
-  _ClueSpec(['N', 'S', 'V'], (a) => a['N']! * a['S']! * a['V']!, 3),
-  _ClueSpec(['E'], (a) => a['E']! * a['E']! * a['E']!, 4),
-  _ClueSpec(['C', 'M'], (a) => a['C']! * a['M']! * a['M']! * a['M']!, 4),
-  _ClueSpec(['R', 'U'], _powerProduct, 5),
-  _ClueSpec(['R', 'U'], (a) => 3 * a['U']! + _powerProduct(a), 5),
+/// The printed label before each clue, in clue order.
+const clueLabels = [
+  'B',
+  'O',
+  'W',
+  'I',
+  'N',
+  'A',
+  'H',
+  'P',
+  'V',
+  'T',
+  'O',
+  'B',
+  'L',
+  'G',
+  'I',
+  'C',
+  'D',
+  'K',
+  'V',
+  'S',
+  'E',
+  'M',
+  'R',
+  'U',
 ];
 
-/// Solves the 20-letter permutation before the engine maps clue values to the
-/// grid. The expressions give 24 strictly increasing clue values; forward
-/// checking on the letter domains is enough to make the mapping tractable.
+/// Derives the letter domains from the grid and the clue list.
+///
+/// The letter before a clue is the grid entry number that the clue maps to. The
+/// grid therefore fixes the possible values for each letter: a label appearing
+/// in the 2- and 3-digit clue groups must be a grid number with both a 2-digit
+/// and a 3-digit entry (1, 3, 13, 18), a 4-digit-only label must be 9 or 14,
+/// and so on.
 class AscendingSelfiesConstraint extends PuzzleConstraintBase {
+  static const message = 'BRINKCLUMPWAVEDGHOST';
   static const letterIds = [
     'A',
     'B',
@@ -219,37 +201,13 @@ class AscendingSelfiesConstraint extends PuzzleConstraintBase {
     'V',
     'W',
   ];
-  static const clueCount = 24;
-  static const message = 'BRINKCLUMPWAVEDGHOST';
-  static const searchOrder = [
-    'B',
-    'U',
-    'R',
-    'K',
-    'M',
-    'C',
-    'O',
-    'I',
-    'N',
-    'V',
-    'T',
-    'W',
-    'A',
-    'G',
-    'H',
-    'S',
-    'D',
-    'L',
-    'P',
-    'E',
-  ];
 
   var _initialised = false;
 
   @override
   Set<String>? get scope => {
         ...letterIds,
-        for (var i = 1; i <= clueCount; i++) 'C$i',
+        for (var i = 1; i <= clueLabels.length; i++) 'C$i',
       };
 
   @override
@@ -257,217 +215,26 @@ class AscendingSelfiesConstraint extends PuzzleConstraintBase {
     if (_initialised) return;
     _initialised = true;
 
-    final previousCheckAnswer = Expressable.checkAnswer;
-    Expressable.checkAnswer = false;
-    try {
-      final domains = {
-        for (final id in letterIds) id: {for (var value = 1; value <= 20; value++) value},
-      };
-      final solutions = <Map<String, int>>[];
-      _searchAll(puzzle, domains, const {}, solutions, 200, trace: trace);
-      if (solutions.isEmpty) {
-        throw PuzzleException('Ascending Selfies: no consistent letter assignment.');
-      }
-      if (trace) print('Ascending Selfies: ${solutions.length} letter assignment(s)');
+    final lengthsByNumber = <int, Set<int>>{};
+    for (final entry in puzzle.entries.values) {
+      final number = int.parse(entry.id.substring(1));
+      lengthsByNumber.putIfAbsent(number, () => <int>{}).add(entry.length);
+    }
 
-      // Validate the fast clue closures against the engine's parsed expressions.
-      for (final solution in solutions) {
-        for (final id in letterIds) {
-          puzzle.variables[id]!.possibleValues = {solution[id]!};
-        }
-        for (var i = 0; i < clueCount; i++) {
-          final clue = puzzle.clues['C${i + 1}']!;
-          final length = clue.length!;
-          final results = Evaluator(puzzle).evaluateExpression(
-            clue.expressionTrees.first,
-            clue.variableLists.first,
-            min: pow(10, length - 1).toInt(),
-            max: pow(10, length).toInt() - 1,
-          );
-          final expected = _clueSpecs[i].evaluate(solution);
-          if (results.length != 1 || results.single.value != expected) {
-            throw PuzzleException('Ascending Selfies: clue C${i + 1} expected $expected, '
-                'got ${results.map((result) => result.value).toList()}');
-          }
+    final lengthsByLabel = <String, Set<int>>{};
+    for (var i = 0; i < clueLabels.length; i++) {
+      lengthsByLabel.putIfAbsent(clueLabels[i], () => <int>{}).add(puzzle.clues['C${i + 1}']!.length!);
+    }
+
+    for (final MapEntry(key: label, value: lengths) in lengthsByLabel.entries) {
+      final domain = <int>{};
+      for (final MapEntry(key: number, value: entryLengths) in lengthsByNumber.entries) {
+        if (entryLengths.length == lengths.length && entryLengths.containsAll(lengths)) {
+          domain.add(number);
         }
       }
-
-      for (final id in letterIds) {
-        puzzle.variables[id]!.possibleValues = {
-          for (final solution in solutions) solution[id]!,
-        };
-      }
-      for (var i = 0; i < clueCount; i++) {
-        puzzle.clues['C${i + 1}']!.possibleValues = {
-          for (final solution in solutions) _clueSpecs[i].evaluate(solution),
-        };
-      }
-    } finally {
-      Expressable.checkAnswer = previousCheckAnswer;
+      puzzle.variables[label]!.possibleValues = domain;
     }
-  }
-
-  void _searchAll(
-    PuzzleDefinition puzzle,
-    Map<String, Set<int>> domains,
-    Map<String, int> assignment,
-    List<Map<String, int>> solutions,
-    int cap, {
-    required bool trace,
-  }) {
-    if (solutions.length >= cap) return;
-    if (assignment.length == letterIds.length) {
-      solutions.add(Map<String, int>.from(assignment));
-      return;
-    }
-
-    String? chosen;
-    for (final id in letterIds) {
-      if (assignment.containsKey(id)) continue;
-      if (chosen == null ||
-          domains[id]!.length < domains[chosen]!.length ||
-          (domains[id]!.length == domains[chosen]!.length && searchOrder.indexOf(id) < searchOrder.indexOf(chosen))) {
-        chosen = id;
-      }
-    }
-
-    final values = domains[chosen!]!.toList()..sort();
-    final branches = <(int, int, Map<String, Set<int>>)>[];
-    for (final value in values) {
-      final nextDomains = {
-        for (final MapEntry(key: id, value: domain) in domains.entries)
-          if (id != chosen) id: Set<int>.from(domain),
-      };
-      var feasible = true;
-      for (final domain in nextDomains.values) {
-        domain.remove(value);
-        if (domain.isEmpty) feasible = false;
-      }
-      if (!feasible) continue;
-
-      final nextAssignment = {...assignment, chosen: value};
-      if (!_forwardCheck(puzzle, nextDomains, nextAssignment, trace: trace)) continue;
-      final domainSize = nextDomains.values.fold(0, (sum, domain) => sum + domain.length);
-      branches.add((domainSize, value, nextDomains));
-    }
-
-    // Try the most constraining value first; this cuts the search sharply.
-    branches.sort((a, b) => a.$1.compareTo(b.$1));
-    for (final (_, value, nextDomains) in branches) {
-      final nextAssignment = {...assignment, chosen: value};
-      _searchAll(puzzle, nextDomains, nextAssignment, solutions, cap, trace: trace);
-      if (solutions.length >= cap) return;
-    }
-  }
-
-  bool _forwardCheck(
-    PuzzleDefinition puzzle,
-    Map<String, Set<int>> domains,
-    Map<String, int> assignment, {
-    required bool trace,
-  }) {
-    final possible = <Set<int>>[];
-    for (final spec in _clueSpecs) {
-      final values = _possible(spec, domains, assignment);
-      if (values.isEmpty) return false;
-      possible.add(values);
-    }
-
-    var changed = true;
-    while (changed) {
-      changed = false;
-      for (var i = 0; i < _clueSpecs.length; i++) {
-        final previousMin = i == 0 ? null : possible[i - 1].reduce((a, b) => a < b ? a : b);
-        final nextMax = i == _clueSpecs.length - 1 ? null : possible[i + 1].reduce((a, b) => a > b ? a : b);
-        final pruned = {
-          for (final value in possible[i])
-            if ((previousMin == null || value > previousMin) && (nextMax == null || value < nextMax)) value,
-        };
-        if (pruned.length != possible[i].length) {
-          if (pruned.isEmpty) return false;
-          possible[i] = pruned;
-          changed = true;
-        }
-      }
-    }
-
-    for (var i = 0; i < _clueSpecs.length; i++) {
-      final spec = _clueSpecs[i];
-      final supports = {for (final id in spec.vars.toSet()) id: <int>{}};
-      _collectSupports(spec, domains, assignment, possible[i], supports);
-      for (final id in spec.vars.toSet()) {
-        if (assignment.containsKey(id)) continue;
-        final narrowed = domains[id]!.intersection(supports[id]!);
-        if (narrowed.isEmpty) return false;
-        domains[id] = narrowed;
-      }
-    }
-    return true;
-  }
-
-  Set<int> _possible(_ClueSpec spec, Map<String, Set<int>> domains, Map<String, int> assignment) {
-    final vars = spec.vars.toSet().toList();
-    final values = <int>{};
-    void recurse(int index, Map<String, int> valuesByVar) {
-      if (index == vars.length) {
-        final value = spec.evaluate(valuesByVar);
-        if (value > 0 && value.toString().length == spec.length) values.add(value);
-        return;
-      }
-      final id = vars[index];
-      final assigned = assignment[id];
-      if (assigned != null) {
-        valuesByVar[id] = assigned;
-        recurse(index + 1, valuesByVar);
-      } else {
-        for (final value in domains[id]!) {
-          valuesByVar[id] = value;
-          recurse(index + 1, valuesByVar);
-        }
-      }
-    }
-
-    recurse(0, {});
-    return values;
-  }
-
-  void _collectSupports(
-    _ClueSpec spec,
-    Map<String, Set<int>> domains,
-    Map<String, int> assignment,
-    Set<int> allowed,
-    Map<String, Set<int>> supports,
-  ) {
-    final vars = spec.vars.toSet().toList();
-    void recurse(int index, Map<String, int> valuesByVar) {
-      if (index == vars.length) {
-        if (allowed.contains(spec.evaluate(valuesByVar))) {
-          for (final id in vars) {
-            supports[id]!.add(valuesByVar[id]!);
-          }
-        }
-        return;
-      }
-      final id = vars[index];
-      final assigned = assignment[id];
-      if (assigned != null) {
-        valuesByVar[id] = assigned;
-        recurse(index + 1, valuesByVar);
-      } else {
-        for (final value in domains[id]!) {
-          valuesByVar[id] = value;
-          recurse(index + 1, valuesByVar);
-        }
-      }
-    }
-
-    recurse(0, {});
-  }
-
-  bool _matchesMessage(Map<String, int> assignment) {
-    final byValue = {for (final entry in assignment.entries) entry.value: entry.key};
-    final text = [for (var value = 1; value <= 20; value++) byValue[value]].join();
-    return text == message;
   }
 
   @override
@@ -479,16 +246,9 @@ class AscendingSelfiesConstraint extends PuzzleConstraintBase {
       if (value == null || !seen.add(value)) return false;
       assignment[id] = value;
     }
-    if (!_matchesMessage(assignment)) return false;
-    for (final spec in _clueSpecs) {
-      if (!_isValidClueValue(spec, assignment)) return false;
-    }
-    return true;
-  }
-
-  bool _isValidClueValue(_ClueSpec spec, Map<String, int> assignment) {
-    final value = spec.evaluate(assignment);
-    return value > 0 && value.toString().length == spec.length;
+    final byValue = {for (final entry in assignment.entries) entry.value: entry.key};
+    final text = [for (var value = 1; value <= 20; value++) byValue[value]].join();
+    return text == message;
   }
 }
 

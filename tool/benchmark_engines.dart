@@ -123,7 +123,7 @@ const _notes = <String, String>{
   'after_nicholas': 'Known mapping; expression propagation.',
   'all_change': 'Known mapping; many entries.',
   'allsquare': 'Unknown mapping; 30 clues for 28 entries.',
-  'ascending_selfies': 'Unknown mapping; 20-letter permutation; message breaks an L/P symmetry.',
+  'ascending_selfies': 'Unknown mapping; clue labels are grid entry numbers; L/P message tie-break.',
   'asp': 'Known mapping; expression propagation.',
   'borderseries': 'Four-term square sum; arithmetic sequence; two unclued entries.',
   'containing_pi': 'Known mapping; search after propagation.',

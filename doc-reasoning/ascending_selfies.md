@@ -10,62 +10,60 @@ are entry references; 24 entries means four labels start both an across and a do
 entry. The clue list has 24 rows, each with a letter label and an expression.
 
 The 20 distinct letters are A–W excluding F, J and Q. They are a permutation of
-1..20. In the expressions:
+1..20. Juxtaposition means multiplication (`BW` = B×W); a superscript means
+exponentiation (`R^U U^R` = R^U × U^R).
 
-- juxtaposition means multiplication (`BW` = B×W);
-- a superscript means exponentiation (`R^U U^R` = R^U × U^R);
-- `+` and `-` are ordinary arithmetic.
+## The key rule
 
-## Lengths from the ascending order
+The printed letter before each clue is the **grid entry number** that the clue
+maps to. That single observation replaces a search over 20!.
+
+The grid gives the entry lengths for each number:
+
+- 1, 3, 13 and 18 each have both a 2-digit and a 3-digit entry;
+- 9 and 14 have a 4-digit entry;
+- 2 and 8 have a 5-digit entry;
+- 4, 10, 11, 12, 17 and 20 have only 2-digit entries;
+- 5, 6, 7, 15, 16 and 19 have only 3-digit entries.
+
+The clue list gives the length class of each label:
+
+- `B, I, O, V` appear in both the 2- and 3-digit groups, so their values are
+  `{1, 3, 13, 18}`;
+- `E, M` are the 4-digit labels, so their values are `{9, 14}`;
+- `R, U` are the 5-digit labels, so their values are `{2, 8}`;
+- `A, H, N, P, T, W` are 2-digit-only, so `{4, 10, 11, 12, 17, 20}`;
+- `C, D, G, K, L, S` are 3-digit-only, so `{5, 6, 7, 15, 16, 19}`.
+
+These are exactly the domains the Issue 35 notes list. They follow from the grid
+and the clue structure, not from the word list.
+
+## Lengths and symmetry
 
 The grid has 10 two-digit, 10 three-digit, 2 four-digit and 2 five-digit entries.
-The clues are sorted ascending, so clues 1–10 are two-digit, 11–20 three-digit,
-21–22 four-digit and 23–24 five-digit. These lengths are fixed by position and
-make the mapping search much smaller.
+Because the clues are sorted ascending, clues 1–10 are two-digit, 11–20
+three-digit, 21–22 four-digit and 23–24 five-digit. Those lengths are fixed by
+position.
 
-## L/P symmetry and the message
-
-Every clue expression containing L also contains P, so swapping L and P leaves
-all clue values and the grid unchanged. The letter-only CSP therefore has two
-grid solutions, differing only in the message:
+`L` and `P` are symmetric in every clue, so swapping them leaves all clue values
+and the grid unchanged. The message check breaks the tie:
 
 ```text
 BRINK CLUMP WAVED GHOST   (intended)
 BRINK CPUML WAVED GHOST   (L/P swapped)
 ```
 
-The preamble says the letters in numerical order spell something useful. The
-constraint encodes that message and filters out the swapped assignment.
-
-## Solving the letter permutation
-
-A direct 20! search is impractical. The custom constraint enumerates letter
-assignments with forward checking:
-
-- each clue gets the possible values allowed by its length;
-- the ascending order prunes values with no smaller predecessor or larger
-  successor;
-- variable supports are applied clue by clue, so later clues see narrowed
-  domains;
-- the search branches on the most constrained variable.
-
-This finds all 38 letter assignments satisfying the expressions and order. After
-filtering by the message, the union of the surviving assignments is written to
-the variable and clue domains. The engine's mapping solver then selects the one
-that fits the grid.
-
 ## Evaluator workaround
 
 The C24 clue is `R^U U^R + U + U + U`. The evaluator returns no result for
 `16384 + U + U` and similar large-left repeated-variable plus chains. Writing the
-same arithmetic as `3*U + R^U * U^R` evaluates correctly. The fast local clue
-closures are validated against the parsed expressions before use.
+same arithmetic as `3*U + R^U * U^R` evaluates correctly.
 
 ## Verification
 
-- SolverV2: one solution, mapping used, final values match the published notes.
+- SolverV2: one solution, mapping used, values match the published notes.
 - Legacy: same solution.
-- Benchmark: legacy 5.1 s, SolverV2 5.0 s.
+- Benchmark: legacy 250 ms, SolverV2 299 ms.
 - Focused test checks all letter, clue and entry values, the clue mapping and the
   message.
 - Unknown-mapping parity test compares every variable, clue and entry with legacy.

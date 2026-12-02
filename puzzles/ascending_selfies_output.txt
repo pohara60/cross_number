@@ -82,7 +82,7 @@ Engine: v2
 Engine: SolverV2
 Consistent: true
 Solved: true
-Statistics: SolverStatistics(propagation=37ms, iterations=48, backtracking=4ms, nodes=2, values=1, solutions=1, mapping=119ms, mappingSolutions=1, completed=true), checks=1290, removals=188678, firstEmptyDomain=C12
+Statistics: SolverStatistics(propagation=229ms, iterations=43, backtracking=3ms, nodes=1, values=0, solutions=1, mapping=113ms, mappingSolutions=1, completed=true), checks=1599, removals=395560
 Solution: A=12, B=1, C=6, D=15, E=14, G=16, H=17, I=3, K=5, L=7, M=9, N=4, O=18, P=10, R=2, S=19, T=20, U=8, V=13, W=11, C1=11, C2=18, C3=47, C4=48, C5=52, C6=60, C7=68, C8=72, C9=78, C10=80, C11=108, C12=144, C13=210, C14=446, C15=456, C16=468, C17=480, C18=600, C19=741, C20=988, C21=2744, C22=4374, C23=16384, C24=16408, A1=11, D1=144, D2=16384, A3=456, D3=48, D4=52, D5=600, A6=468, A7=210, D8=16408, A9=4374, D10=72, D11=47, A12=60, A13=78, D13=741, A14=2744, D15=480, A16=446, D17=68, A18=108, D18=18, A19=988, A20=80
 
 Clue mapping: C1->A1, C2->D18, C3->D11, C4->D3, C5->D4, C6->A12, C7->D17, C8->D10, C9->A13, C10->A20, C11->A18, C12->D1, C13->A7, C14->A16, C15->A3, C16->A6, C17->D15, C18->D5, C19->D13, C20->A19, C21->A14, C22->A9, C23->D2, C24->D8
