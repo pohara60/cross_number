@@ -9,3 +9,7 @@
 - Keep `doc/puzzle-results.md` and the `_notes` map in `tool/benchmark_engines.dart` in sync.
 - Run Dart with `--old_gen_heap_size=2048` and a timeout; never run more than one solver instance
   concurrently.
+- After creating or solving a new puzzle, be sure to update the documentation files above with any
+  new things you learned, to help with the next puzzle.
+- If a new puzzle implementation makes no solver or engine changes, there is no need to run the
+  full test suite. Run `dart analyze` and the focused puzzle tests instead.
