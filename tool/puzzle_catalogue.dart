@@ -27,6 +27,7 @@ import '../puzzles/thirty.dart';
 import '../puzzles/threes.dart';
 import '../puzzles/triples.dart';
 import '../puzzles/twosquares.dart';
+import '../puzzles/what_a_year.dart';
 import '../puzzles/wheels.dart';
 import '../puzzles/yet_another_sudoku.dart';
 import '../puzzles/yin_yang.dart';
@@ -60,6 +61,7 @@ final puzzleMap = <String, PuzzleDefinition Function()>{
   'threes': threes,
   'triples': triples,
   'twosquares': twosquares,
+  'what_a_year': whatAYear,
   'wheels': wheels,
   'yet_another_sudoku': yetAnotherSudoku,
   'yin_yang': yinYang,
@@ -98,6 +100,7 @@ const v2Puzzles = <String>{
   'threes',
   'triples',
   'twosquares',
+  'what_a_year',
   'wheels',
   'yet_another_sudoku',
   'yin_yang',

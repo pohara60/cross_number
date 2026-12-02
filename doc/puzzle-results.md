@@ -37,6 +37,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | threes | 1.3 s | 1.0 s | Many valid solutions (7480). |
 | triples | 18.1 s | 21.2 s | Known mapping; many entries. |
 | twosquares | 28 ms | 25 ms | Known mapping; custom distinct constraint. |
+| what_a_year | 29 ms | 158 ms | No clues; every entry is a square with a square digit sum; solved by propagation. |
 | wheels | 17.4 s | 16.8 s | Many variables and arithmetic constraints. |
 | yet_another_sudoku | 1.0 s | 876 ms | Sudoku constraints. |
 | yin_yang | 2.2 s | 1.8 s | Known mapping; global parity-connectivity leaf rule; unique solution. |

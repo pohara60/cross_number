@@ -246,6 +246,7 @@ const v2Puzzles = <String>{
   'threes',
   'triples',
   'twosquares',
+  'what_a_year',
   'wheels',
   'yet_another_sudoku',
   'yin_yang',
@@ -262,7 +263,7 @@ it runs on the legacy solver.
 | 3 | Distinctness, ordering | `sum_squares`, `splits`, `allsquare`, `primania` |
 | 4 | Search | Puzzles that need backtracking after propagation |
 | 5 | Unknown mapping | `allsquare`, `primania`, `sum_squares`, `splits`, `borderseries`, `tetrahedral_die` |
-| 6 | Custom constraints | `snakes_and_ladders`, `containing_pi`, `yet_another_sudoku`, `couples_differences`, `relationship`, `borderseries`, `triples`, `elementary_number_theory`, `yin_yang`, `tetrahedral_die` |
+| 6 | Custom constraints | `snakes_and_ladders`, `containing_pi`, `yet_another_sudoku`, `couples_differences`, `relationship`, `borderseries`, `triples`, `elementary_number_theory`, `yin_yang`, `tetrahedral_die`, `what_a_year` |
 | 7 | Multi-grid | `thirty`, `die_another_day` |
 | 8 | Table/reverse pair | `onesumamuse`, `triples`, `snakes_and_ladders` |
 
@@ -443,6 +444,7 @@ Verified known-mapping parity against legacy on the first solution:
 | `wheels` | no | 18/18 entries match |
 | `yet_another_sudoku` | yes | 32/32 entries match |
 | `yin_yang` | yes | 28/28 entries match |
+| `what_a_year` | no | 15/15 entries match |
 
 `puzzle2` and `threes` have multiple valid solutions. Phase 4 adds exhaustive-solution parity for
 both, so they are migrated. `onesumamuse` also has multiple valid final states and stays on

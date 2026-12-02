@@ -146,6 +146,7 @@ const _notes = <String, String>{
   'threes': 'Many valid solutions (7480).',
   'triples': 'Known mapping; many entries.',
   'twosquares': 'Known mapping; custom distinct constraint.',
+  'what_a_year': 'No clues; every entry is a square with a square digit sum; solved by propagation.',
   'wheels': 'Many variables and arithmetic constraints.',
   'yet_another_sudoku': 'Sudoku constraints.',
   'yin_yang': 'Known mapping; global parity-connectivity leaf rule; unique solution.',

@@ -13,6 +13,7 @@ import '../../puzzles/snakes_and_ladders.dart';
 import '../../puzzles/summingsquares.dart';
 import '../../puzzles/triples.dart';
 import '../../puzzles/twosquares.dart';
+import '../../puzzles/what_a_year.dart';
 import '../../puzzles/wheels.dart';
 import '../../puzzles/yet_another_sudoku.dart';
 import '../../puzzles/yin_yang.dart';
@@ -29,6 +30,7 @@ void main() {
     _expectParity('summingsquares', summingsquares);
     _expectParity('triples', triples);
     _expectParity('twosquares', twosquares);
+    _expectParity('what_a_year', whatAYear);
     _expectParity('wheels', wheels);
     _expectParity('yet_another_sudoku', yetAnotherSudoku);
     _expectParity('yin_yang', yinYang);

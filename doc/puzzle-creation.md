@@ -262,6 +262,24 @@ object to link to.
 - A referred entry (`X see Y`) is unclued but is still constrained indirectly: clue Y's
   expression references X, and the solver propagates through that reference.
 
+### A puzzle with no clue list
+
+Some puzzles have no clue text at all. Every entry is defined by a property instead.
+What a Year requires every entry to be a square whose digit sum is also a square.
+
+Model it with a custom constraint:
+
+1. In `initialise`, enumerate the values of each entry length that satisfy the
+   property.
+2. Assign them to `entry.possibleValues`.
+3. Set `entry.forcePropagation = true` so grid intersections are propagated.
+4. Use `clues: {}` and no `ExpressionConstraint`s.
+
+The property check in `checkSolution` is then defensive: the domains already enforce
+it. Diagnostics must run **after** `initialise`; otherwise every entry still looks
+unconstrained. Either run the CLI with `--diagnostics`, or construct the solver and
+call `initialise()` before `diagnose`.
+
 ## 6. Expression-language pitfalls
 
 These cost time on Yin Yang:
@@ -293,6 +311,10 @@ These cost time on Yin Yang:
   Do not treat those warnings as modelling errors when the entries are intentionally
   unmapped and the clue domains are supplied in `initialise`. The real checks are a
   unique solution, legacy parity and the `Clue mapping:` line.
+- A puzzle solved entirely by propagation reports `searchUsed == false` and
+  `searchComplete == false`: there is no search tree to exhaust. Show uniqueness with
+  singleton domains (`result.domains[id]` has one value) and
+  `statistics.solutionsFound == 1`, not with `searchComplete`.
 
 ## 8. Global grid rules
 
@@ -311,6 +333,8 @@ expressible as per-entry expressions. Implement them in a `PuzzleConstraint`:
   expected; intentional omissions are marked.
 - Legacy and SolverV2 both solve.
 - The first SolverV2 solution matches the published answers.
-- For a unique puzzle, search completes and finds exactly one solution.
+- For a unique puzzle, either search completes with exactly one solution, or
+  propagation leaves every domain singleton; a propagation-only solve reports
+  `searchComplete == false` by design.
 - The output record contains the solution grid, single values and no trace.
 - The test suite covers the interpretation that was hardest to get right.
