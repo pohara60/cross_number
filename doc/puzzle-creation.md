@@ -241,7 +241,7 @@ Choose this when clues need their own values, lengths or identities:
   exact `possibleValues`;
 - the answer is transformed before entry, for example a jumble or derangement:
   define the clue as the answer and the entry with the transformation, such as
-  `$derange 1A` in `all_square`;
+  `$derange 1A` in `all_change`;
 - a clue reference has to use the clue id rather than the entry id;
 - the puzzle publishes answers separately from entries.
 

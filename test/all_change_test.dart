@@ -2,12 +2,12 @@ import 'package:crossnumber/src/models/puzzle_diagnostics.dart';
 import 'package:crossnumber/src/solver.dart';
 import 'package:test/test.dart';
 
-import '../puzzles/all_square.dart';
+import '../puzzles/all_change.dart';
 
 void main() {
-  group('All Change (all_square)', () {
+  group('All Change (all_change)', () {
     test('solves without the generated placeholder constraint', () {
-      final puzzle = all_square();
+      final puzzle = allChange();
       final diagnostics = diagnose(puzzle);
       expect(diagnostics.isComplete, isTrue, reason: diagnostics.toString());
 

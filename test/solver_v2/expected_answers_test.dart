@@ -85,7 +85,7 @@ void main() {
     }, timeout: Timeout(Duration(minutes: 3)));
 
     test('elementary_number_theory', () {
-      final puzzle = elementary_number_theory();
+      final puzzle = elementaryNumberTheory();
       final result = SolverV2(puzzle).solve();
 
       expect(result.consistent, isTrue, reason: result.reason);

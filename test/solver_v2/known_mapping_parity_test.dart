@@ -20,7 +20,7 @@ import '../../puzzles/yin_yang.dart';
 void main() {
   group('SolverV2 known-mapping puzzle parity', () {
     _expectParity('after_nicholas', afterNicholas);
-    _expectParity('containing_pi', containing_pi);
+    _expectParity('containing_pi', containingPi);
     _expectParity('increasing_prime', increasingPrimes);
     _expectParity('mathematical_inspiration', mathematicalInspiration);
     _expectParity('puzzle3', puzzle3);

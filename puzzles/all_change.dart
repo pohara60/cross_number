@@ -1,5 +1,5 @@
 /*
-# all_square Puzzle Solver
+# All Change Puzzle Solver
 
 ## Puzzle
 
@@ -79,7 +79,7 @@ Down
 
 ## Lessons Learned
 
-Added all_square puzzle
+Added All Change puzzle
 - Added perfect generator and derange monadic
 - puzzle.isSolutionValid() just checks entries, as clues may be ambiguous
 
@@ -101,7 +101,7 @@ import 'package:crossnumber/src/models/puzzle_constraint.dart';
 import 'package:crossnumber/src/models/puzzle_definition.dart';
 import 'package:crossnumber/src/models/variable.dart';
 
-PuzzleDefinition all_square() {
+PuzzleDefinition allChange() {
   var gridString = [
     '+--+--+--+--+--+--+--+',
     '|1 :  :2 :3 |4 |5 :6 |',
@@ -127,7 +127,7 @@ PuzzleDefinition all_square() {
   //     (values, {int? min, int? max}) => getNthPrimeFactorList(values, 1));
 
   final puzzle = PuzzleDefinition.fromString(
-    name: 'all_square',
+    name: 'All Change',
     gridString: gridString.join('\n'),
     mappingIsKnown: true,
     distinctConstraint: DistinctConstraint(allClues: false),
@@ -289,5 +289,3 @@ The only option left for 1dn and 10ac is for the 1dn answer to be 625 and the 10
 answer to be 256 giving 1dn entry 256 and 10ac entry 625. The 529 option fails in
 that the 9 is in the same place for 1dn*/
 }
-
-

@@ -87,7 +87,7 @@ import 'package:crossnumber/src/models/puzzle_definition.dart';
 import 'package:crossnumber/src/models/variable.dart';
 
 // ignore: non_constant_identifier_names
-PuzzleDefinition containing_pi() {
+PuzzleDefinition containingPi() {
   var gridString = [
     '+--+--+--+--+--+--+',
     '|1 :  :2 |3 :  :4 |',

@@ -222,7 +222,7 @@ const v2Puzzles = <String>{
   'simple_puzzle',
   'abcd',
   'after_nicholas',
-  'all_square',
+  'all_change',
   'allsquare',
   'asp',
   'borderseries',
@@ -258,7 +258,7 @@ it runs on the legacy solver.
 | Stage | Engine features | Real puzzles to migrate |
 |---|---|---|
 | 1 | Expressions, known mapping | `simple_puzzle`, `abcd`, `after_nicholas`, `wheels`, `relationship`, `mathematical_inspiration`, `puzzle2`, `puzzle3`, `threes` |
-| 2 | Grid intersections | `all_square`, `asp`, `twosquares`, `summingsquares`, `couples_differences`, `increasing_prime`, `triples`, `elementary_number_theory`, `containing_pi`, `yet_another_sudoku` |
+| 2 | Grid intersections | `all_change`, `asp`, `twosquares`, `summingsquares`, `couples_differences`, `increasing_prime`, `triples`, `elementary_number_theory`, `containing_pi`, `yet_another_sudoku` |
 | 3 | Distinctness, ordering | `sum_squares`, `splits`, `allsquare`, `primania` |
 | 4 | Search | Puzzles that need backtracking after propagation |
 | 5 | Unknown mapping | `allsquare`, `primania`, `sum_squares`, `splits`, `borderseries`, `tetrahedral_die` |
@@ -285,7 +285,7 @@ are implemented and the fixture for those features passes.
   adapters.
 - Implement known-mapping propagation only.
 - Add `--engine=v2` to `bin/cross_number_v2.dart`.
-- Run on `simple_puzzle`, `abcd`, `all_square` and `asp`.
+- Run on `simple_puzzle`, `abcd`, `all_change` and `asp`.
 - Compare propagation results with legacy.
 
 ### Phase 2: Generic search for known mappings
@@ -350,7 +350,7 @@ Implement Phase 1 only:
 1. Create `lib/src/solver_v2/` with `SolverV2`, `DomainStore`, `Trail`, `ConstraintStore`,
    `ScopedConstraint` and the adapter.
 2. Add `--engine=v2` to `bin/cross_number_v2.dart`.
-3. Run `simple_puzzle`, `abcd`, `all_square` and `asp` through v2 propagation and compare with
+3. Run `simple_puzzle`, `abcd`, `all_change` and `asp` through v2 propagation and compare with
    legacy.
 4. Add v2 unit tests for expression, grid, distinct, ordering and custom-constraint propagation.
 5. Keep the legacy solver untouched and default.
@@ -386,14 +386,14 @@ Tests:
 - `test/solver_v2/solver_v2_test.dart`: stage fixtures for expression, grid, distinct,
   ordering and custom constraints, plus `Expressable.checkAnswer` restoration.
 - `test/solver_v2/target_puzzles_test.dart`: legacy/v2 domain parity for `simple_puzzle`,
-  `abcd`, `all_square` and `asp`, using `allowBacktracking: false` for the legacy side.
+  `abcd`, `all_change` and `asp`, using `allowBacktracking: false` for the legacy side.
 
 Results:
 
 - `dart analyze bin lib test/solver_v2` reports no issues.
 - Full `dart test` passes: 144 tests, 4 skipped.
 - All four migrated puzzles solve with `--engine=v2`; entry and clue values match legacy.
-- `all_square` leaves `7A` and `19D` with two values and `asp` leaves none; this matches legacy,
+- `all_change` leaves `7A` and `19D` with two values and `asp` leaves none; this matches legacy,
   which also regards them as valid final states.
 
 Known Phase 1 limits:
@@ -429,7 +429,7 @@ Verified known-mapping parity against legacy on the first solution:
 
 | Puzzle | Search used | Result |
 |---|---|---|
-| `simple_puzzle`, `abcd`, `all_square`, `asp` | no | existing Phase 1 parity |
+| `simple_puzzle`, `abcd`, `all_change`, `asp` | no | existing Phase 1 parity |
 | `after_nicholas` | no | 20/20 entries match |
 | `containing_pi` | yes | 20/20 entries match |
 | `increasing_prime` | yes | 19/19 entries match |
@@ -586,7 +586,7 @@ Remaining on legacy:
 
 Catalogue run with `--engine=v2`, first solution, 60 s per puzzle:
 
-- All verified puzzles solve: `simple_puzzle` (0 ms), `twosquares` (28 ms), `all_square` (90 ms),
+- All verified puzzles solve: `simple_puzzle` (0 ms), `twosquares` (28 ms), `all_change` (90 ms),
   `sum_squares` (114 ms), `containing_pi` (330 ms), `snakes_and_ladders` (586 ms), `asp`
   (628 ms), `threes` (1.0 s), `allsquare` (1.2 s), `yet_another_sudoku` (1.2 s), `primania`
   (1.7 s), `elementary_number_theory` (2.0 s), `mathematical_inspiration` (2.1 s),

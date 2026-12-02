@@ -4,7 +4,7 @@ import 'package:crossnumber/src/solver_v2/solver_v2.dart';
 import 'package:test/test.dart';
 
 import '../../puzzles/abcd.dart';
-import '../../puzzles/all_square.dart';
+import '../../puzzles/all_change.dart';
 import '../../puzzles/asp.dart';
 import '../../puzzles/simple_puzzle.dart';
 
@@ -43,11 +43,11 @@ void main() {
       _expectSameDomains(legacy, puzzle);
     });
 
-    test('all_square', () {
-      final legacy = all_square();
+    test('all_change', () {
+      final legacy = allChange();
       Solver(legacy, allowBacktracking: false).solve();
 
-      final puzzle = all_square();
+      final puzzle = allChange();
       final result = SolverV2(puzzle).solve();
 
       expect(result.consistent, isTrue);

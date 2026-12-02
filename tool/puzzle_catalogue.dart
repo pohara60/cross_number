@@ -2,7 +2,7 @@ import 'package:crossnumber/src/models/puzzle_definition.dart';
 
 import '../puzzles/abcd.dart';
 import '../puzzles/after_nicholas.dart';
-import '../puzzles/all_square.dart';
+import '../puzzles/all_change.dart';
 import '../puzzles/allsquare.dart';
 import '../puzzles/asp.dart';
 import '../puzzles/borderseries.dart';
@@ -35,14 +35,14 @@ import '../puzzles/yin_yang.dart';
 final puzzleMap = <String, PuzzleDefinition Function()>{
   'abcd': abcd,
   'after_nicholas': afterNicholas,
+  'all_change': allChange,
   'allsquare': allsquare,
-  'all_square': all_square,
   'asp': asp,
   'borderseries': borderseries,
-  'containing_pi': containing_pi,
+  'containing_pi': containingPi,
   'couples_differences': couplesDifferences,
   'die_another_day': dieAnotherDay,
-  'elementary_number_theory': elementary_number_theory,
+  'elementary_number_theory': elementaryNumberTheory,
   'increasing_prime': increasingPrimes,
   'mathematical_inspiration': mathematicalInspiration,
   'onesumamuse': onesumamuse,
@@ -74,7 +74,7 @@ const v2Puzzles = <String>{
   'simple_puzzle',
   'abcd',
   'after_nicholas',
-  'all_square',
+  'all_change',
   'allsquare',
   'asp',
   'borderseries',

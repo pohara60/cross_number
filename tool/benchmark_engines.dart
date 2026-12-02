@@ -121,8 +121,8 @@ String _format(_RunResult? result) {
 const _notes = <String, String>{
   'abcd': 'Clue expressions and variables.',
   'after_nicholas': 'Known mapping; expression propagation.',
+  'all_change': 'Known mapping; many entries.',
   'allsquare': 'Unknown mapping; 30 clues for 28 entries.',
-  'all_square': 'Known mapping; many entries.',
   'asp': 'Known mapping; expression propagation.',
   'borderseries': 'Four-term square sum; arithmetic sequence; two unclued entries.',
   'containing_pi': 'Known mapping; search after propagation.',

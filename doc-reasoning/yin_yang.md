@@ -8,8 +8,9 @@ transcript of the solver search.
 
 ## 1. Starting point
 
-The original request was for `all_change.dart` from issue 33. That puzzle is
-already implemented as `puzzles/all_square.dart`: same title in the header,
+The original request was for `all_change.dart` from issue 33. That puzzle was
+already implemented as `puzzles/all_square.dart` (since renamed to
+`puzzles/all_change.dart`): same title in the header,
 same 7×7 grid and the same clue list. Rather than duplicate or rename an
 existing verified puzzle, the task was redirected to `Yin Yang` in issue 34.
 
