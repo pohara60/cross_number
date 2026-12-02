@@ -4,6 +4,7 @@ import '../puzzles/abcd.dart';
 import '../puzzles/after_nicholas.dart';
 import '../puzzles/all_change.dart';
 import '../puzzles/allsquare.dart';
+import '../puzzles/ascending_selfies.dart';
 import '../puzzles/asp.dart';
 import '../puzzles/borderseries.dart';
 import '../puzzles/containing_pi.dart';
@@ -39,6 +40,7 @@ final puzzleMap = <String, PuzzleDefinition Function()>{
   'after_nicholas': afterNicholas,
   'all_change': allChange,
   'allsquare': allsquare,
+  'ascending_selfies': ascendingSelfies,
   'asp': asp,
   'borderseries': borderseries,
   'containing_pi': containingPi,
@@ -80,6 +82,7 @@ const v2Puzzles = <String>{
   'after_nicholas',
   'all_change',
   'allsquare',
+  'ascending_selfies',
   'asp',
   'borderseries',
   'containing_pi',

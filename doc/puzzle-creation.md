@@ -324,6 +324,35 @@ reused, such as `firstdigit` in Yin Yang or `split` in Splits. If a helper is
 generally useful, add it to `monadic.dart` or `generators.dart` so the next
 puzzle can reuse it.
 
+### Letter-permutation puzzles
+
+Ascending Selfies makes 20 letters a permutation of 1..20 and writes 24 clues as
+arithmetic over those letters.
+
+- Model each letter as a `Variable` over 1..20; the default distinct constraint
+  makes them a permutation.
+- Juxtaposition is multiplication (`BW` is `B*W`); a superscript is
+  exponentiation (`R^U * U^R`).
+- Clues are sorted ascending. When the grid's entry-length counts are known, the
+  sorted clue lengths are fixed by position: 10 two-digit, 10 three-digit,
+  2 four-digit and 2 five-digit here.
+- Check for symmetries. Ascending Selfies has L and P symmetric in every clue, so
+  the letter assignment is not unique. The preamble's statement that the letters
+  in numerical order spell a message breaks the tie; encode that message check as
+  a final filter/leaf rule.
+- A general-purpose search over 20! is impractical. A puzzle-specific pre-solve
+  constraint can enumerate the letter assignments with forward checking, then set
+  each variable and clue domain to the union of the surviving assignments. The
+  engine's mapping solver then selects the assignment that fits the grid.
+- If the pre-solve uses fast local clue closures for speed, validate them against
+  the parsed `ExpressionConstraint` expressions before trusting them.
+- Disable `Expressable.checkAnswer` while experimenting with temporary domains.
+  The legacy engine checks it on every `possibleValues` assignment; V2 disables it
+  during solving.
+- The evaluator currently fails on some repeated-variable plus chains with a large
+  left operand, for example `16384 + U + U`. Write the same arithmetic as
+  `3*U + R^U * U^R`, keeping the large product last.
+
 ## 7. Ordering and diagnostics details
 
 - `OrderingConstraint(allClues: true)` follows the **insertion order** of the clues

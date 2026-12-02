@@ -224,6 +224,7 @@ const v2Puzzles = <String>{
   'after_nicholas',
   'all_change',
   'allsquare',
+  'ascending_selfies',
   'asp',
   'borderseries',
   'containing_pi',
@@ -263,8 +264,8 @@ it runs on the legacy solver.
 | 2 | Grid intersections | `all_change`, `asp`, `twosquares`, `summingsquares`, `couples_differences`, `increasing_prime`, `triples`, `elementary_number_theory`, `containing_pi`, `yet_another_sudoku` |
 | 3 | Distinctness, ordering | `sum_squares`, `splits`, `allsquare`, `primania` |
 | 4 | Search | Puzzles that need backtracking after propagation |
-| 5 | Unknown mapping | `allsquare`, `primania`, `sum_squares`, `splits`, `borderseries`, `tetrahedral_die` |
-| 6 | Custom constraints | `snakes_and_ladders`, `containing_pi`, `yet_another_sudoku`, `couples_differences`, `relationship`, `borderseries`, `triples`, `elementary_number_theory`, `yin_yang`, `tetrahedral_die`, `what_a_year`, `three_grids` |
+| 5 | Unknown mapping | `allsquare`, `primania`, `sum_squares`, `splits`, `borderseries`, `tetrahedral_die`, `ascending_selfies` |
+| 6 | Custom constraints | `snakes_and_ladders`, `containing_pi`, `yet_another_sudoku`, `couples_differences`, `relationship`, `borderseries`, `triples`, `elementary_number_theory`, `yin_yang`, `tetrahedral_die`, `what_a_year`, `three_grids`, `ascending_selfies` |
 | 7 | Multi-grid | `thirty`, `die_another_day`, `three_grids` |
 | 8 | Table/reverse pair | `onesumamuse`, `triples`, `snakes_and_ladders` |
 
@@ -447,6 +448,7 @@ Verified known-mapping parity against legacy on the first solution:
 | `yin_yang` | yes | 28/28 entries match |
 | `what_a_year` | no | 15/15 entries match |
 | `three_grids` | no | 15/15 entries match |
+| `ascending_selfies` | no | 24/24 clues and 24/24 entries match |
 
 `puzzle2` and `threes` have multiple valid solutions. Phase 4 adds exhaustive-solution parity for
 both, so they are migrated. `onesumamuse` also has multiple valid final states and stays on

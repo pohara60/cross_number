@@ -3,6 +3,7 @@ import 'package:crossnumber/src/solver_v2/solver_v2.dart';
 import 'package:test/test.dart';
 
 import '../../puzzles/allsquare.dart';
+import '../../puzzles/ascending_selfies.dart';
 import '../../puzzles/primania.dart';
 import '../../puzzles/sum_squares.dart';
 import '../../puzzles/tetrahedral_die.dart';
@@ -82,6 +83,39 @@ void main() {
       };
       for (final entry in expectedEntries.entries) {
         expect(solution[entry.key], entry.value, reason: entry.key);
+      }
+    }, timeout: Timeout(Duration(minutes: 3)));
+
+    test('ascending_selfies matches legacy', () {
+      final legacyPuzzle = ascendingSelfies();
+      Map<String, int>? legacyValues;
+      Solver(legacyPuzzle).solve(() {
+        legacyValues = {
+          for (final expressable in [
+            ...legacyPuzzle.variables.values,
+            ...legacyPuzzle.clues.values,
+            ...legacyPuzzle.entries.values,
+          ])
+            if (expressable.solution != null) expressable.id: expressable.solution!,
+        };
+        return false;
+      });
+      expect(legacyValues, isNotNull, reason: 'legacy found no solution');
+
+      final puzzle = ascendingSelfies();
+      final result = SolverV2(puzzle).solve();
+
+      expect(result.consistent, isTrue, reason: result.reason);
+      expect(result.solved, isTrue, reason: result.reason);
+      expect(result.mappingUsed, isTrue);
+
+      final solution = result.solutions.first.values;
+      for (final expressable in [
+        ...puzzle.variables.values,
+        ...puzzle.clues.values,
+        ...puzzle.entries.values,
+      ]) {
+        expect(solution[expressable.id], legacyValues![expressable.id], reason: expressable.id);
       }
     }, timeout: Timeout(Duration(minutes: 3)));
 

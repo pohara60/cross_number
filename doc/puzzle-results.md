@@ -14,6 +14,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | after_nicholas | 3.5 s | 2.5 s | Known mapping; expression propagation. |
 | all_change | 73 ms | 62 ms | Known mapping; many entries. |
 | allsquare | 12.3 s | 1.9 s | Unknown mapping; 30 clues for 28 entries. |
+| ascending_selfies | 5.1 s | 5.0 s | Unknown mapping; 20-letter permutation; message breaks an L/P symmetry. |
 | asp | 653 ms | 579 ms | Known mapping; expression propagation. |
 | borderseries | > 2 min | 14.2 s | Four-term square sum; arithmetic sequence; two unclued entries. |
 | containing_pi | 827 ms | 168 ms | Known mapping; search after propagation. |
