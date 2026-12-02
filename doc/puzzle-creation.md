@@ -1,0 +1,229 @@
+# Puzzle creation: reading a PDF puzzle
+
+Practical notes for turning a Crossnumber Quarterly PDF page into a puzzle file.
+The end-to-end checklist remains [`puzzle-workflow.md`](puzzle-workflow.md);
+this page records the interpretation steps that are easy to get wrong.
+
+## 1. Find the puzzle and its published solution
+
+- The puzzle appears in issue **N**.
+- The worked solution and notes for issue **N** are published in issue **N+1**, not in
+  issue N.
+- Issue N also contains hints for its own puzzles, usually near the back under
+  `Hints CQ<N>`.
+
+Examples:
+
+- Issue 34 contains the solution notes for "All Change" (an issue 33 puzzle) and
+  `Hints CQ34`.
+- Issue 35 contains the solution notes for "Yin and Yang" (an issue 34 puzzle) and
+  `Hints CQ35`.
+
+Start by extracting text from both issues:
+
+```sh
+pdftotext -layout ~/Dropbox/Patrick/Puzzles/Crossnumber\ Quarterly/Issue35.pdf - \
+  | grep -n -i "yin"
+```
+
+The solution notes are usually titled with the puzzle name and author, and often give
+enough of the worked reasoning to recover every entry. Use them to fill `setAnswers`.
+They are also the best check that the clue interpretation is right.
+
+## 2. Read the grid with `tool/pdf_grid.py`
+
+`pdftotext -layout` is reliable for the clue list but flattens the grid. Render the page
+and measure the rules instead:
+
+```sh
+python3 tool/pdf_grid.py Issue34.pdf 8
+```
+
+The tool renders the page at 300 dpi, finds the grid rules, classifies each cell
+boundary as a wall (thick) or an entry continuation (thin), and prints:
+
+1. the vertical and horizontal wall maps;
+2. the project's ASCII grid template;
+3. the entry labels it inferred.
+
+Useful options:
+
+```sh
+# inspect the rendered page
+python3 tool/pdf_grid.py Issue34.pdf 8 --keep /tmp/opencode/i34-08.png
+
+# override the detected rectangle and size
+python3 tool/pdf_grid.py Issue34.pdf 8 --bbox 876,753,1726,1658 --rows 6 --cols 6
+```
+
+Dependencies are poppler's `pdftoppm` and Pillow.
+
+### Check the result
+
+- The inferred entry labels must match the printed clue numbers. That is the main
+  cross-check that walls and continuations were classified correctly.
+- Render the page and look at it when a boundary is ambiguous.
+- Map the wall maps to the template: a thick boundary is `|` (across) or `--`
+  (down); a thin boundary is `:` (across) or `::` (down).
+- Every multi-cell run of thin boundaries is an entry. Its length must appear in the
+  clue list, and every down run must correspond to a down clue of the same length.
+
+## 3. Numbering: entries are `A1`/`D1`, clues are `1A`/`1D`
+
+A cell label such as `1` creates:
+
+- entry `A1` if an across entry starts there;
+- entry `D1` if a down entry starts there;
+- the matching clue ids `1A` and `1D`.
+
+So the same printed number identifies both directions:
+
+| Object | Across id | Down id |
+|---|---|---|
+| Entry | `A1` | `D1` |
+| Clue | `1A` | `1D` |
+
+Expressions resolve bare identifiers through the puzzle's expressables:
+
+- `A12` refers to entry 12 across;
+- `12A` refers to clue 12 across;
+- `@` refers to the owning entry or clue;
+- a dotted id such as `L.A1` refers to an entry in a named grid.
+
+In an entries-only puzzle, reference other entries (`A12`). In a puzzle with clues,
+either the clue (`12A`) or the entry (`A12`) can be referenced, depending on which
+object carries the value you mean. See section 5.
+
+The numeric labels in the grid template determine which entries the grid creates. The
+optional `entries` map overrides those entries and supplies their constraints; it does
+not change the numbering.
+
+## 4. Interpret the clue text
+
+- The bracketed number, for example `[3]`, is the entry length. Set it as the clue
+  `length` and check it against the grid run.
+- `10ac` means clue 10 across and `2dn` means clue 2 down. In the model those clue
+  ids are `10A` and `2D`. These are answers, which in an unjumbled puzzle are also the
+  entered values.
+- `reverse of 12ac`, `multiple of 21ac`, `same digit sum as 5dn`,
+  `11ac x 11ac`, `3dn - 12ac` are arithmetic relations between clue answers.
+- `unclued` means there is no clue at all. The value is fixed by intersections,
+  other clues and any global rule.
+- A jumbling puzzle may distinguish the **answer** from the **entry**. Read the
+  preamble: if answers are jumbled, permuted or deranged before entry, the clue value
+  is not the entry value.
+
+### `X see Y`
+
+`X see Y` is a simple referral: **clue Y refers to X**. It does not mean `X = Y`.
+
+Consequences:
+
+- X is unclued. It has no definition of its own.
+- X still participates in clue Y, so its value is inferred while solving Y.
+- Model X as an entry with no direct expression, and mark it `unclued: true` so
+  diagnostics do not report a missing constraint.
+- Do not write `X = Y`.
+
+Yin Yang examples:
+
+| Clue text | Meaning | Result |
+|---|---|---|
+| `1 see 14dn` | clue 14dn is `1dn x 19dn + 8ac`; it refers to 1dn | `1dn` is inferred while solving 14dn |
+| `11 see 10ac` | clue 10ac is `11ac x 11ac`; it refers to 11ac | `11ac` is the root used by 10ac |
+| `21 see 2dn` | clue 2dn is `multiple of 21ac`; it refers to 21ac | `21ac` is the factor used by 2dn |
+
+The equality reading fails immediately for `1 see 14dn`: it would give
+`14dn = 14dn x 19dn + 8ac`, which has no positive 2-digit solution.
+
+## 5. When to define entries and when to define clues
+
+Use the simplest model that keeps the clue-to-entry mapping visible and the rules
+where the value lives.
+
+### Entries only (`clues: {}`)
+
+Choose this for a known mapping where the clue text defines the entry value directly,
+with no separate answer domain. Put the expressions on the entries and reference other
+entries.
+
+Examples: `borderseries`, `yin_yang`.
+
+```dart
+entries: {
+  'A7': Entry(id: 'A7', constraints: [ExpressionConstraint(r'@ IF ($digitsum @) = 14')]),
+  'D16': Entry(id: 'D16', constraints: [ExpressionConstraint(r'A1 + A3')]),
+},
+clues: {},
+```
+
+This keeps diagnostics quiet and avoids duplicating every answer as both a clue and an
+entry. Entries that are genuinely unclued, or only referred to by another clue, get
+`unclued: true` and no expression.
+
+### Clues plus entries
+
+Choose this when clues need their own values, lengths or identities:
+
+- the mapping is unknown, so `mappingIsKnown: false` and each clue needs a `length`;
+- the answer is transformed before entry, for example a jumble or derangement:
+  define the clue as the answer and the entry with the transformation, such as
+  `$derange 1A` in `all_square`;
+- a clue reference has to use the clue id rather than the entry id;
+- the puzzle publishes answers separately from entries.
+
+When a known mapping needs an explicit link, set `clueId` on the entry:
+
+```dart
+'A1': Entry(id: 'A1', clueId: '1A', constraints: [...]),
+```
+
+If `entries` is supplied but `clues` is empty, leave `clueId` unset: there is no clue
+object to link to.
+
+### Unclued and referred entries
+
+- `unclued: true` tells diagnostics the omission is intentional.
+- An entry with no expression, no clue and no `unclued` flag is reported as an
+  unconstrained entry.
+- A referred entry (`X see Y`) is unclued but is still constrained indirectly: clue Y's
+  expression references X, and the solver propagates through that reference.
+
+## 6. Expression-language pitfalls
+
+These cost time on Yin Yang:
+
+- A monadic function consumes a whole expression as its operand.
+  `$digitsum @ = 14` parses as `digitsum(@ = 14)`. Write
+  `@ IF ($digitsum @) = 14`.
+- A filter expression returns the filtered value, not the owning entry. For a
+  self-referencing filter use the conditional form:
+  `@ IF $isOdd $digitproduct @`, not `$isOdd $digitproduct @`.
+- `$power 4` keeps increasing the exponent in the current implementation; do not use
+  it for "exactly a fourth power". `@ IF $isSquare $squareroot @` expresses that
+  cleanly.
+- `$multiple X`, `$digitsum X` and friends evaluate X over each possible value and
+  merge the variable bindings, so they work with multi-valued entries.
+- Default `DistinctConstraint` enforces distinct clues, entries and variables. Check
+  which set the rule actually applies to.
+- Domains for `n`-digit entries exclude leading zero automatically.
+
+## 7. Global grid rules
+
+Rules such as Yin/Yang shading, connectivity, regions or "no 2x2 block" are not
+expressible as per-entry expressions. Implement them in a `PuzzleConstraint`:
+
+- `checkSolution` is the correctness gate; put the full rule there.
+- Add `propagate` only when it genuinely narrows domains.
+- Return `null` from `scope` when the rule reads the whole grid; otherwise list the
+  expressables it touches.
+- Read digits from the completed grid cells, not from a hand-built string.
+
+## 8. Verification checklist for a newly read puzzle
+
+- `--diagnostics` reports no warnings; intentional omissions are marked.
+- Legacy and SolverV2 both solve.
+- The first SolverV2 solution matches the published answers.
+- For a unique puzzle, search completes and finds exactly one solution.
+- The output record contains the solution grid, single values and no trace.
+- The test suite covers the interpretation that was hardest to get right.
