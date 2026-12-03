@@ -112,7 +112,6 @@ PuzzleDefinition asp() {
     name: 'ASP',
     gridString: gridString.join('\n'),
     mappingIsKnown: true,
-    puzzleConstraints: [ASPConstraint()],
     digitConstraint: "1,9",
     distinctConstraint: DistinctConstraint(allClues: false),
     // orderingConstraints: [OrderingConstraint(allClues: true)],
@@ -190,23 +189,6 @@ void setAnswers(PuzzleDefinition puzzle) {
   puzzle.entries['D8']!.answer = 277;
   puzzle.entries['D9']!.answer = 36;
   puzzle.entries['D10']!.answer = 38;
-}
-
-class ASPConstraint extends PuzzleConstraint {
-  @override
-  void initialise(PuzzleDefinition puzzle, {bool trace = false}) {}
-
-  @override
-  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
-
-  @override
-  (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
-
-  @override
-  bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) => true;
-
-  @override
-  void onBacktrackingStart(PuzzleDefinition puzzle, {bool trace = false}) {}
 }
 
 int digitSum(int value) => value.toString().split('').map(int.parse).reduce((a, b) => a + b);

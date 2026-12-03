@@ -58,7 +58,7 @@ PuzzleDefinition couplesDifferences() {
   // Register puzzle specific functions
   final MonadicFunctionRegistry monadicFunctionRegistry = MonadicFunctionRegistry();
   monadicFunctionRegistry.registerFunction(
-      'isDivisibleNine', (values, {int? min, int? max}) => values.where((v) => v % 9 == 0).toList());
+      'isDivisibleNine', (values, {int? min, int? max}) => values.where((v) => v % 9 == 0).toList(), MonadicMaxOp.same);
 
   var puzzle = PuzzleDefinition.fromString(
     name: 'CouplesDifferences',

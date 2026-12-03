@@ -10,3 +10,7 @@ doc/api/
 
 # Generated file
 example/debug.log
+
+# Python tool cache
+__pycache__/
+*.pyc

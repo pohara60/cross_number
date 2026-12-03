@@ -37,19 +37,33 @@ class MonadicFunctionRegistry {
         values.where((v) => v >= 0 && v.cbrt() == v.cbrt().floor()).map((v) => v.cbrt().toInt()).toList();
     _maxOp['cuberoot'] = MonadicMaxOp.cube;
     _functions['isOdd'] = (values, {min, max}) => values.where((v) => v.isOdd).toList();
+    _maxOp['isOdd'] = MonadicMaxOp.same;
     _functions['isEven'] = (values, {min, max}) => values.where((v) => v.isEven).toList();
+    _maxOp['isEven'] = MonadicMaxOp.same;
     _functions['isAscendingDigits'] = (values, {min, max}) => values.where((v) => _isAscendingDigits(v)).toList();
+    _maxOp['isAscendingDigits'] = MonadicMaxOp.same;
     _functions['isDescendingDigits'] = (values, {min, max}) => values.where((v) => _isDescendingDigits(v)).toList();
+    _maxOp['isDescendingDigits'] = MonadicMaxOp.same;
     _functions['isUniqueDigits'] = (values, {min, max}) => values.where((v) => _isUniqueDigits(v)).toList();
+    _maxOp['isUniqueDigits'] = MonadicMaxOp.same;
     _functions['isPrime'] = (values, {min, max}) => values.where((v) => _isPrime(v)).toList();
+    _maxOp['isPrime'] = MonadicMaxOp.same;
     _functions['isHarshad'] = (values, {min, max}) => values.where((v) => _isHarshad(v)).toList();
+    _maxOp['isHarshad'] = MonadicMaxOp.same;
     _functions['isFibonacci'] = (values, {min, max}) => values.where((v) => _isFibonacci(v)).toList();
+    _maxOp['isFibonacci'] = MonadicMaxOp.same;
     _functions['isTriangular'] = (values, {min, max}) => values.where((v) => _isTriangular(v)).toList();
+    _maxOp['isTriangular'] = MonadicMaxOp.same;
     _functions['isHalfTriangular'] = (values, {min, max}) => values.where((v) => _isHalfTriangular(v)).toList();
+    _maxOp['isHalfTriangular'] = MonadicMaxOp.same;
     _functions['isPalindrome'] = (values, {min, max}) => values.where((v) => _isPalindrome(v)).toList();
+    _maxOp['isPalindrome'] = MonadicMaxOp.same;
     _functions['isLucky'] = (values, {min, max}) => values.where((v) => _isLucky(v)).toList();
+    _maxOp['isLucky'] = MonadicMaxOp.same;
     _functions['isSquare'] = (values, {min, max}) => values.where((v) => _isSquare(v)).toList();
+    _maxOp['isSquare'] = MonadicMaxOp.same;
     _functions['isCube'] = (values, {min, max}) => values.where((v) => _isCube(v)).toList();
+    _maxOp['isCube'] = MonadicMaxOp.same;
     _functions['lte'] = (values, {min, max}) {
       var upperLimit = values.reduce(math.max);
       if (max != null && max < upperLimit) upperLimit = max;
@@ -150,8 +164,7 @@ class MonadicFunctionRegistry {
       }
       return results..sort();
     };
-    _functions['digitsum'] = (values, {min, max}) =>
-        values.map((v) => v.toString().split('').map(int.parse).reduce((a, b) => a + b)).toSet().toList()..sort();
+    _functions['digitsum'] = (values, {min, max}) => values.map(digitSum).toSet().toList()..sort();
     _maxOp['digitsum'] = MonadicMaxOp.limit;
     _functions['digitproduct'] = (values, {min, max}) =>
         values.map((v) => v.toString().split('').map(int.parse).reduce((a, b) => a * b)).toSet().toList()..sort();
@@ -212,11 +225,7 @@ class MonadicFunctionRegistry {
     return digits.length == uniqueDigits.length;
   }
 
-  PrimeGenerator? primeGenerator;
-  bool _isPrime(int n) {
-    primeGenerator ??= GeneratorRegistry().get('prime') as PrimeGenerator;
-    return primeGenerator!.contains(n);
-  }
+  bool _isPrime(int n) => isPrime(n);
 
   HarshadGenerator? harshadGenerator;
   bool _isHarshad(int n) {
@@ -225,10 +234,7 @@ class MonadicFunctionRegistry {
   }
 
   TriangularGenerator? triangularGenerator;
-  bool _isTriangular(int n) {
-    triangularGenerator ??= GeneratorRegistry().get('triangular') as TriangularGenerator;
-    return triangularGenerator!.contains(n);
-  }
+  bool _isTriangular(int n) => isTriangular(n);
 
   bool _isHalfTriangular(int n) {
     triangularGenerator ??= GeneratorRegistry().get('triangular') as TriangularGenerator;
@@ -253,11 +259,7 @@ class MonadicFunctionRegistry {
     return fibonacciGenerator!.contains(n);
   }
 
-  SquareGenerator? squareGenerator;
-  bool _isSquare(int n) {
-    squareGenerator ??= GeneratorRegistry().get('square') as SquareGenerator;
-    return squareGenerator!.contains(n);
-  }
+  bool _isSquare(int n) => isSquare(n);
 
   CubeGenerator? cubeGenerator;
   bool _isCube(int n) {
@@ -353,3 +355,15 @@ class MonadicFunctionRegistry {
 }
 
 int reverse(int v) => int.parse(v.toInt().toString().split('').reversed.join(''));
+
+/// The sum of the decimal digits of [value].
+int digitSum(int value) => value.toString().split('').map(int.parse).reduce((a, b) => a + b);
+
+/// Whether [n] is prime, using the shared cached prime generator.
+bool isPrime(int n) => (GeneratorRegistry().get('prime') as PrimeGenerator).contains(n);
+
+/// Whether [n] is triangular, using the shared cached triangular generator.
+bool isTriangular(int n) => (GeneratorRegistry().get('triangular') as TriangularGenerator).contains(n);
+
+/// Whether [n] is square, using the shared cached square generator.
+bool isSquare(int n) => (GeneratorRegistry().get('square') as SquareGenerator).contains(n);

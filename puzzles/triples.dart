@@ -138,6 +138,8 @@ PuzzleDefinition triples() {
   final MonadicFunctionRegistry monadicFunctionRegistry = MonadicFunctionRegistry();
   final PolyadicFunctionRegistry polyadicFunctionRegistry = PolyadicFunctionRegistry();
   polyadicFunctionRegistry.registerFunction('pandigital', pandigital, PolyadicMaxOp.limit);
+  polyadicFunctionRegistry.registerFunction(
+      'twoTriangularOneSquare', twoTriangularOneSquare, PolyadicMaxOp.limit);
   // monadicFunctionRegistry.registerFunction('firstfactor',
   //     (values, {int? min, int? max}) => getNthPrimeFactorList(values, 1));
 
@@ -145,7 +147,6 @@ PuzzleDefinition triples() {
     name: 'Triples',
     gridString: gridString.join('\n'),
     mappingIsKnown: true,
-    puzzleConstraints: [TriplesConstraint()],
     // orderingConstraints: [OrderingConstraint(allClues: true)],
     distinctConstraint: DistinctConstraint(allClues: false),
     entries: {},
@@ -163,7 +164,12 @@ PuzzleDefinition triples() {
       'IX': Clue('IX', [ExpressionConstraint(r'£pandigital(c,s,b)')]),
       'X': Clue('X', [ExpressionConstraint(r'£pandigital(h,t,T)')]),
       'XI': Clue('XI', [ExpressionConstraint(r'£pandigital(k,m,p)')]),
-      'XII': Clue('XII', [ExpressionConstraint(r'£pandigital(q,r,n)')]),
+      'XII': Clue('XII', [
+        ExpressionConstraint(r'£pandigital(q,r,n)'),
+        // Two of the three entries are triangular and one is square, but the
+        // clue does not say which characteristic belongs to which entry.
+        ExpressionConstraint(r'£twoTriangularOneSquare(q,r,n)'),
+      ]),
       'Ia': Clue('Ia', [ExpressionConstraint(r'A = $multiple 29 ')]),
       'Ib': Clue('Ib', [ExpressionConstraint(r'M = $multiple 29 ')]),
       'Ic': Clue('Ic', [ExpressionConstraint(r'K = $multiple 29 ')]),
@@ -191,14 +197,22 @@ PuzzleDefinition triples() {
       'XIa': Clue('XIa', [ExpressionConstraint(r'16 = $numfactors k')]),
       'XIb': Clue('XIb', [ExpressionConstraint(r'16 = $numfactors m')]),
       'XIc': Clue('XIc', [ExpressionConstraint(r'16 = $numfactors p')]),
-      // 'XIIa': Clue('XIIa', [ExpressionConstraint(r'$isTriangular q')]),
-      // 'XIIb': Clue('XIIb', [ExpressionConstraint(r'$isTriangular r')]),
-      // 'XIIc': Clue('XIIc', [ExpressionConstraint(r'$isSquare n')]),
+      // The original XIIa/XIIb/XIIc clues named a specific variable for each
+      // characteristic. They are not used because the mapping of the two
+      // triangular and one square characteristic to q, r and n is unknown.
+      // The unordered rule is expressed by £twoTriangularOneSquare on XII.
     },
     variables: {
       // 'A': Variable('A', getVariableValues(2)),
     },
   );
+
+  // These entries have no expression of their own. They are referenced by the
+  // clue constraints, and their grid intersections must still be enforced.
+  for (final id in ['D', 'G', 'k', 'm', 'n', 'p', 'q', 'r', 'U']) {
+    puzzle.entries[id]!.forcePropagation = true;
+  }
+
   setAnswers(puzzle);
   return puzzle;
 }
@@ -265,21 +279,35 @@ void setAnswers(PuzzleDefinition puzzle) {
   puzzle.entries['u']!.answer = 597;
 }
 
-class TriplesConstraint extends PuzzleConstraint {
-  @override
-  void initialise(PuzzleDefinition puzzle, {bool trace = false}) {}
+/// True when the three values are two triangular numbers and one square in
+/// some order.
+///
+/// The characteristic is a property of the set, not of a named variable: the
+/// puzzle does not say which of q, r and n has which property. The three
+/// possible assignments are written out explicitly rather than counted,
+/// because a value can be both triangular and square.
+List<int> twoTriangularOneSquare(List<dynamic> args, {int? max, int? min}) {
+  if (args.length != 3) return [];
+  final values = args.map((arg) => arg as int).toList();
+  if (values.any((value) => value < 100 || value > 999)) return [];
+  final q = values[0];
+  final r = values[1];
+  final n = values[2];
+  final valid = (_isTriangular(q) && _isTriangular(r) && _isSquare(n)) ||
+      (_isTriangular(q) && _isSquare(r) && _isTriangular(n)) ||
+      (_isSquare(q) && _isTriangular(r) && _isTriangular(n));
+  return valid ? [1] : [];
+}
 
-  @override
-  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
+bool _isTriangular(int value) {
+  final discriminant = 8 * value + 1;
+  final root = sqrt(discriminant).toInt();
+  return root * root == discriminant;
+}
 
-  @override
-  (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
-
-  @override
-  bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) => true;
-
-  @override
-  void onBacktrackingStart(PuzzleDefinition puzzle, {bool trace = false}) {}
+bool _isSquare(int value) {
+  final root = sqrt(value).toInt();
+  return root * root == value;
 }
 
 List<int> pandigital(List<dynamic> args, {int? max, int? min}) {

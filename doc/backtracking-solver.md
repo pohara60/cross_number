@@ -393,7 +393,7 @@ framework is also used as a small constraint language. The main categories are:
 | Type | Examples | What the puzzle adds | Framework support and strain |
 |---|---|---|---|
 | Variable-and-expression | `abcd`, `after_nicholas`, `relationship`, `wheels`, `mathematical_inspiration`, `simple_puzzle`, `puzzle2`, `puzzle3`, `threes` | Entries are expressions over a few `Variable`s; `clues` is often empty. | `Variable`, `ExpressionConstraint` and `DistinctConstraint` work well. Entries with no clue need `forcePropagation` if their grid intersections matter. Domains are often hand-built. |
-| Generator and function classification | `all_square`, `twosquares`, `primania`, `threes`, `asp`, `triples`, `snakes_and_ladders`, `sum_squares`, `splits` | A clue is one expression such as `#cube`, `$derange 1A`, `$firstfactor 10109` or `£pandigital(A,M,K)`. | The registries make these concise. They are global mutable singletons; safe for the current one-puzzle-per-run CLI, but tests that build several puzzles in one process see registration order. |
+| Generator and function classification | `all_change`, `twosquares`, `primania`, `threes`, `asp`, `triples`, `snakes_and_ladders`, `sum_squares`, `splits` | A clue is one expression such as `#cube`, `$derange 1A`, `$firstfactor 10109` or `£pandigital(A,M,K)`. | The registries make these concise. They are global mutable singletons; safe for the current one-puzzle-per-run CLI, but tests that build several puzzles in one process see registration order. |
 | Known clue-to-entry mapping | Most puzzles | Domains are derived from entry length; clues and entries are separate. | Length, leading-zero and digit constraints are automatic. When an explicit `entries:` map is supplied, `updateEntry` does not copy the grid-derived `clueId` (`puzzle_definition.dart:622-632`), so the clue link must be re-established. |
 | Unknown clue-to-entry mapping | `allsquare`, `primania`, `sum_squares`, `splits` | Clues must be assigned to entries that fit. | `mappingIsKnown: false`, `MappingStrategy`, `mappingFunction` and `OrderingConstraint` support it. The mechanisms are split across flags, pre-solve code and `onBacktrackingStart`; see below. |
 | Multi-grid | `thirty` (`L`, `R`), `die_another_day` (`T`, `F`, `R`) | Several grids share variables or have cell-by-cell relations. | `gridNames`, prefixed IDs, `Grid.getDigits` and `DigitRangeConstraint` help. Custom constraints loop over grids manually; there is no cross-grid region or coordinate abstraction. |
@@ -402,7 +402,7 @@ framework is also used as a small constraint language. The main categories are:
 | Statement and logic | `elementary_number_theory` | Entries list statements `A`–`O`; `addNotStatements` turns the complement into negated constraints. | `Statement`, `addNotStatements` and statement priority are supported. The custom puzzle constraint is an untouched template stub, and there is no report of which statements were expanded. |
 | Mutual or derived relations | `couples_differences`, `asp`, `wheels`, `die_another_day`, `mathematical_inspiration` | Entries constrain each other, variables count grid digits, or a final grid sequence encodes a message. | Expressions can refer to other entries. Mutual relations are usually encoded as polyadic functions or checked only at the leaf; hard-coded answers appear in `checkSolution`. |
 
-The names are easy to confuse: `all_square.dart` is *All Change* (a known-mapping derangement puzzle with
+The names are easy to confuse: `all_change.dart` is *All Change* (a known-mapping derangement puzzle with
 `$derange` entries), while `allsquare.dart` is *All Square* (an unknown-mapping puzzle whose clue answers
 are squared to give entries). They exercise different parts of the framework.
 
@@ -458,7 +458,7 @@ before the puzzle is called finished.
 
 6. **A no-op `PuzzleConstraint` is usually generator scaffolding.** `templates2/abcd.dart.jinja` emits a
    `...Constraint` skeleton with `initialise`, `propagate`, `enforceDistinct` and `onBacktrackingStart`
-   returning constants, plus a `checkSolution` that returns `true`. `all_square`, `asp`,
+   returning constants, plus a `checkSolution` that returns `true`. `all_change`, `asp`,
    `elementary_number_theory`, `summingsquares` and `triples` still carry that stub. An unchanged stub is
    harmless scaffolding; a stub that was meant to implement a rule is a bug. The diagnostic should compare
    the class with the template, and the unused class should be removed once the puzzle is finished.
@@ -494,7 +494,7 @@ The limit is a screening threshold, not a correctness test. The results split in
 
 | Outcome | Puzzles | Notes |
 |---|---|---|
-| Completed without backtracking | `abcd`, `after_nicholas`, `all_square`, `asp`, `simple_puzzle`, `twosquares`, `wheels` | `abcd` alone took about 11.5 s of propagation. “No backtracking” does not mean fast. |
+| Completed without backtracking | `abcd`, `after_nicholas`, `all_change`, `asp`, `simple_puzzle`, `twosquares`, `wheels` | `abcd` alone took about 11.5 s of propagation. “No backtracking” does not mean fast. |
 | Completed by backtracking | `containing_pi` (1), `increasing_prime` (1), `mathematical_inspiration` (1), `puzzle2` (8), `puzzle3` (1), `relationship` (1), `threes` (7480), `yet_another_sudoku` (1) | `allsquare` also finds its single mapping solution, in about 19.7 s of mapping backtracking, so it completes just outside the limit. |
 | Timed out at 20 s | `borderseries`, `couples_differences`, `die_another_day`, `elementary_number_theory`, `primania`, `splits`, `sum_squares`, `summingsquares`, `thirty`, `triples` | Timeout is not proof of a wrong model; several have checked-in logs that do reach solutions, and `borderseries` is unfinished. |
 
@@ -1100,4 +1100,49 @@ If only a few changes are made, make them in this order:
   in both directions.
 - When `borderseries` is completed, it rejects a sequence with unequal gaps; the current `propagate` only
   enforces monotonicity and `checkSolution` always returns true.
-- `triples` rejects a solution that violates the three commented-out `XII` clues, once they are restored.
+- `triples` accepts every assignment of the two-triangular/one-square characteristics to `q`, `r` and `n`, and
+  rejects a triple that does not contain that multiset.
+
+## Implementation status
+
+The recommendations are being applied incrementally on `feature/solver-recommendations`. The changes are
+additive: existing puzzles still run, and a constraint that does not opt in keeps the old behaviour.
+
+### Framework
+
+- `PuzzleDiagnostics` and `diagnose()` report unconstrained entries, intentionally unclued entries, clues
+  without constraints, placeholder constraints, notes and warnings. The CLI exposes it with `--diagnostics`.
+- `SolverStatistics` and `Solver.statistics` record propagation time and iterations, value-backtracking
+  time, nodes and value assignments, mapping time and nodes, and solution counts.
+- `PuzzleConstraint` has `scope` (default `null`, meaning global) and `isPlaceholder` (default `false`).
+  `PuzzleConstraintBase` supplies no-op defaults. The solver now skips a scoped constraint when none of its
+  scoped domains changed during the current propagation pass.
+- `Entry` has an explicit `unclued` marker for diagnostics and a constructor argument for
+  `forcePropagation`, so an intentionally unclued entry can still take part in grid propagation.
+- `KnownGridDigitsConstraint` turns a row-major grid pattern that is part of the puzzle definition (for
+  example, shaded digits) into pruning and validation. It must not be used for an observed answer: a pattern
+  inferred from a solution is a final check, not a clue, and belongs in a leaf-only `checkSolution` or,
+  preferably, in a test assertion.
+- `Solver.solve` now restores `Expressable.checkAnswer` after it finishes, so the `setAnswers` assertion is
+  not lost for later puzzles in the same process.
+
+### Puzzles updated
+
+| Puzzle | Change | Result |
+|---|---|---|
+| `summingsquares` | A3/A7 marked unclued and forced to propagate; placeholder constraint removed | Solves once in about 3.7 s |
+| `mathematical_inspiration` | Kept the observed message as a leaf-only final check (it is not a clue); A10 marked intentionally unclued | One solution in about 2 s |
+| `all_change` | Placeholder constraint removed; regression test added | Solves in about 98 ms |
+| `asp` | Placeholder constraint removed; regression test added | Solves in about 0.5 s |
+| `triples` | The unassigned `XII` characteristics are expressed as an unordered `£twoTriangularOneSquare` rule (the ordered `XIIa`–`XIIc` clues assumed a mapping the puzzle does not give); unclued entries forced to propagate; placeholder removed | Solves once by propagation in about 12 s |
+| `allsquare` | `onBacktrackingStart` now returns when the bounding clues are unsolved | The hook no longer throws before propagation |
+
+### Still to do
+
+- Unify `OrderingConstraint`, `mappingIsKnown`, `mappingFunction` and `onBacktrackingStart` into one mapping
+  declaration.
+- Make `enforceDistinct` scope-aware, and convert the remaining leaf-only checks (`couples_differences`,
+  `relationship`, `splits`, `twosquares`) into propagation where possible.
+- Remove or implement the remaining placeholder constraint in `elementary_number_theory`.
+- Complete `borderseries`.
+- Add solution capture and report generation so the solver no longer needs to print to communicate results.

@@ -1,0 +1,116 @@
+Cross Number Solver v2 CLI
+Loading puzzle: onesumamuse
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Unsupported expression for inversion: PolyadicExpression
+Puzzle: OneSumAmuse
+Grids: (main)
+Entries:{
+  A: sum3digitsquares(e, G, L), sum3digitsquares(b, ('G), (H+j))
+  a: sum3digitsquares(C, B, G), sum3digitsquares(('G), J, (M-c))
+  d: sum3digitsquares(G, h, M), sum3digitsquares(((E+f)+H), ('G), (L-F))
+  N: sum3digitsquares(((7*D)/12), G, g), sum3digitsquares((f-(b/2)), ('G), K)
+  b:  900 {100..119,880 more,999}
+  c:  810 {110..129,790 more,999}
+  B:  900 {100..119,880 more,999}
+  e:  900 {100..119,880 more,999}
+  C:  900 {100..119,880 more,999}
+  D:  900 {100..119,880 more,999}
+  E:  900 {100..119,880 more,999}
+  f:  900 {100..119,880 more,999}
+  F:  90 {10..29,70 more,99}
+  G:  900 {100..119,880 more,999}
+  H:  90 {10..29,70 more,99}
+  g:  900 {100..119,880 more,999}
+  J:  810 {110..129,790 more,999}
+  h:  900 {100..119,880 more,999}
+  K:  900 {100..119,880 more,999}
+  j:  900 {100..119,880 more,999}
+  L:  900 {100..119,880 more,999}
+  M:  900 {100..119,880 more,999}
+}
+Clues:{
+}
+Variables:{
+}
+
+Total results found: 30
+Unique A value count: 24
+Unique B value count: 23
+Unique C value count: 23
+Unique Sum value count: 15
+Unique All Args value count: 70
+Puzzle: OneSumAmuse
+Engine: v2
+Engine: SolverV2
+Consistent: true
+Solved: true
+Statistics: SolverStatistics(propagation=13557ms, iterations=17, backtracking=5ms, nodes=3, values=9, solutions=1, completed=true), checks=240, removals=5573, firstEmptyDomain=H
+Solution: A=1217781, a=1161221, d=1109889, N=1029089, b=132, c=725, B=938, e=978, C=271, D=672, E=350, f=359, F=18, G=456, H=89, g=817, J=839, h=312, K=718, j=790, L=231, M=897
+
++--+--+--+--+--+--+--+
+| 1  2  1  7  7  8  1|
++  +--+  +--+  +--+  +
+| 1| 9  3  8| 2  7  1|
++  +  +  +--+  +--+  +
+| 6  7  2| 3  5  0| 0|
++  +  +--+  +--+--+  +
+| 1  8| 4  5  6| 8  9|
++  +--+--+  +--+  +  +
+| 2| 8  3  9| 7  1  8|
++  +--+  +--+  +  +  +
+| 2  3  1| 8  9  7| 8|
++  +--+  +--+  +--+  +
+| 1  0  2  9  0  8  9|
++--+--+--+--+--+--+--+
+Entries:
+A: 1217781
+a: 1161221
+d: 1109889
+N: 1029089
+b: 132
+c: 725
+B: 938
+e: 978
+C: 271
+D: 672
+E: 350
+f: 359
+F: 18
+G: 456
+H: 89
+g: 817
+J: 839
+h: 312
+K: 718
+j: 790
+L: 231
+M: 897
+Clues:

@@ -9,7 +9,10 @@ import 'package:crossnumber/src/models/expression_constraint.dart';
 import 'package:crossnumber/src/utils/set.dart';
 import 'package:crossnumber/src/models/entry.dart'; // Added for SolverState
 import 'package:crossnumber/src/models/grid.dart';
+import 'package:crossnumber/src/models/puzzle_constraint.dart';
+import 'package:crossnumber/src/solver_statistics.dart';
 import 'package:crossnumber/src/solver_tracer.dart';
+import 'package:crossnumber/src/solver_engine.dart';
 
 import 'expressions/evaluator.dart';
 import 'grouper.dart';
@@ -33,6 +36,7 @@ class SolverState {
 enum MappingStrategy {
   cluePriority,
   entryPriority,
+  entryMrv,
 }
 
 /// The main solver for cross number puzzles.
@@ -51,11 +55,25 @@ class Solver {
   /// Tracer for logging and debugging
   final SolverTracer tracer;
 
+  /// Measurements from the most recent call to [solve].
+  ///
+  /// Statistics are additive; they do not affect the search.
+  final SolverStatistics statistics = SolverStatistics();
+
   /// A flag to track if any updates were made in the last iteration of the solver.
   bool _updated = false;
 
+  /// True when the user callback asked to stop the search.
+  bool _stoppedByCallback = false;
+
   /// A map of variable names to the clues that depend on them.
   final Map<String, List<Clue>> _variableDependencies = {};
+
+  /// Domains observed when each scoped puzzle constraint last ran.
+  ///
+  /// The map is cleared at the start of every propagation pass so that a
+  /// constraint is always evaluated once after an assignment.
+  final Map<PuzzleConstraint, Map<String, Set<int>?>> _scopeSnapshots = {};
 
   final bool useTransitiveGrouping;
 
@@ -69,6 +87,7 @@ class Solver {
     bool traceSolve = false,
     bool traceBacktrace = false,
   }) : tracer = tracer ?? SolverTracer(traceSolve: traceSolve, traceBacktrace: traceBacktrace) {
+    puzzle.solverEngine = SolverEngine.legacy;
     // Initialize clues with possible values based on entry length
     for (var clue in puzzle.clues.values) {
       final entry = puzzle.entries.values.firstWhereOrNull((e) => e.clueId == clue.id);
@@ -152,18 +171,19 @@ class Solver {
   }
 
   int _backtrack(List<Expressable> expressables, expressableIndex, int solutionCount, [bool Function()? callback]) {
+    if (_stoppedByCallback) return solutionCount;
+    statistics.backtrackingNodes++;
     if (expressableIndex == expressables.length) {
       // Base case: All expressables assigned. Check if it's a valid solution.
       if (isSolutionValid()) {
         tracer.logBacktrace('Backtracking: Solution found!');
-        if (callback != null) {
-          if (!callback()) {
-            tracer.logBacktrace('Backtracking: Callback returned false.');
-            return solutionCount; // Stop if callback returns false
-          }
-        }
-        tracer.printSolution(puzzle);
         solutionCount++;
+        tracer.printSolution(puzzle);
+        if (callback != null && !callback()) {
+          _stoppedByCallback = true;
+          tracer.logBacktrace('Backtracking: Callback returned false.');
+          return solutionCount; // Stop if callback returns false
+        }
       } else {
         tracer.logBacktrace('Backtracking: Not a valid solution.');
       }
@@ -181,6 +201,7 @@ class Solver {
         'Backtracking: Trying expressable ${currentExpressable.id} -> ${originalPossibleValues.length} ${originalPossibleValues.toShortString()}');
 
     for (final value in originalPossibleValues) {
+      statistics.backtrackingValueAssignments++;
       tracer.logBacktrace('Backtracking: Trying value $value for expressable ${currentExpressable.id}');
       final savedState = _saveState(); // Save the current state before trying a value
 
@@ -227,6 +248,7 @@ class Solver {
       }
 
       _restoreState(savedState); // Undo the assignment and restore state
+      if (_stoppedByCallback) break;
     }
     return solutionCount;
   }
@@ -239,11 +261,32 @@ class Solver {
   ///
   /// This method will delegate to the appropriate solving strategy based on
   /// whether the clue-to-entry mapping is known.
-  void solve([bool Function()? callback, MappingStrategy strategy = MappingStrategy.entryPriority]) {
-    if (puzzle.mappingIsKnown) {
-      _solveKnownMapping(callback, allowBacktracking);
-    } else {
-      _solveUnknownMapping(callback, strategy);
+  ///
+  /// When [strategy] is omitted, a bijection (equal clue and entry counts) uses
+  /// the MRV mapping order and other puzzles use entry priority.
+  ///
+  /// [callback] is called once for every **validated** solution. Return `true`
+  /// to keep searching or `false` to stop after the recorded solution.
+  /// Validation belongs in [PuzzleConstraint.checkSolution]; the callback never
+  /// sees an invalid leaf.
+  void solve([bool Function()? callback, MappingStrategy? strategy]) {
+    statistics.reset();
+    _stoppedByCallback = false;
+    final mappingStrategy = strategy ??
+        (puzzle.clues.length == puzzle.entries.length ? MappingStrategy.entryMrv : MappingStrategy.entryPriority);
+    final previousCheckAnswer = Expressable.checkAnswer;
+    try {
+      if (puzzle.mappingIsKnown) {
+        _solveKnownMapping(callback, allowBacktracking);
+      } else {
+        _solveUnknownMapping(callback, mappingStrategy);
+      }
+    } finally {
+      // Backtracking disables answer checking for speed. Restore the caller's
+      // setting so a later puzzle in the same process still gets the fail-fast
+      // assertion from setAnswers.
+      Expressable.checkAnswer = previousCheckAnswer;
+      statistics.completed = true;
     }
   }
 
@@ -303,10 +346,16 @@ class Solver {
 
     // If solution not exact, start backtracking
     stopwatch.stop();
+    statistics.propagationTime = stopwatch.elapsed;
+    statistics.propagationIterations = iteration;
     if (isSolutionValid()) {
-      if (callback != null) callback.call();
+      statistics.solutionsFound = 1;
       tracer.printPuzzle(puzzle);
       tracer.log('Solve time: ${stopwatch.elapsedMilliseconds}ms');
+      if (callback != null && !callback()) {
+        _stoppedByCallback = true;
+        return;
+      }
     } else if (!valueBacktracking) {
       tracer.printPuzzle(puzzle);
       tracer.log('Solve time: ${stopwatch.elapsedMilliseconds}ms');
@@ -322,6 +371,7 @@ class Solver {
       tracer.trace = tracer.traceBacktrace; // Use tracer.logBacktrace for backtracking
       stopwatch.reset();
       stopwatch.start();
+      statistics.backtrackingUsed = true;
       var expressables = _backtrackExpressables();
       var solutionCount = _backtrack(expressables, 0, 0, callback);
       if (solutionCount == 0) {
@@ -330,6 +380,8 @@ class Solver {
         tracer.log("Backtracking: $solutionCount solutions found.");
       }
       stopwatch.stop();
+      statistics.backtrackingTime = stopwatch.elapsed;
+      statistics.solutionsFound = solutionCount;
       tracer.log('Backtracking time: ${stopwatch.elapsedMilliseconds}ms');
       tracer.trace = originalTrace;
     }
@@ -705,9 +757,33 @@ class Solver {
     return (consistent, updated);
   }
 
+  /// Returns true when a scoped constraint has already seen the current
+  /// domains and can be skipped for this pass.
+  bool _scopeUnchanged(PuzzleConstraint constraint) {
+    final scope = constraint.scope;
+    if (scope == null) {
+      _scopeSnapshots.remove(constraint);
+      return false;
+    }
+    final current = <String, Set<int>?>{};
+    for (final id in scope) {
+      final values = puzzle.getExpressable(id).possibleValues;
+      current[id] = values == null ? null : Set<int>.from(values);
+    }
+    final previous = _scopeSnapshots[constraint];
+    _scopeSnapshots[constraint] = current;
+    if (previous == null || previous.length != current.length) return false;
+    const setEquality = SetEquality<int>();
+    for (final id in current.keys) {
+      if (!setEquality.equals(previous[id], current[id])) return false;
+    }
+    return true;
+  }
+
   (bool consistent, bool updated) _propagateConstraints(bool trace) {
     bool changed = false;
     bool localChanged;
+    _scopeSnapshots.clear();
     do {
       localChanged = false;
       if (trace) print('  Propagating constraints...');
@@ -719,6 +795,12 @@ class Solver {
 
       // Propagate puzzle-specific constraints
       for (var constraint in puzzle.puzzleConstraints) {
+        if (_scopeUnchanged(constraint)) {
+          if (trace) {
+            print('    Skipping ${constraint.runtimeType}: scope unchanged');
+          }
+          continue;
+        }
         var (consistent, updated) = constraint.propagate(puzzle, trace: trace);
         if (!consistent) return (false, true);
         if (updated) {
@@ -1064,6 +1146,7 @@ class Solver {
 
     // First, solve as much as possible without any mappings
     _solveKnownMapping(callback, false);
+    if (_stoppedByCallback) return;
 
     // Get unmapped clues and available entries
     final unmappedClues = puzzle.clues.values.where((c) => c.entry == null).toList();
@@ -1076,6 +1159,9 @@ class Solver {
     tracer.trace = tracer.traceBacktrace; // Use tracer.logBacktrace for backtracking
     var solutionCount = 0;
     final stopwatch = Stopwatch()..start();
+    if (unmappedClues.isNotEmpty && availableEntries.isNotEmpty) {
+      statistics.mappingBacktrackingUsed = true;
+    }
 
     // Invoke any backtracking constraint logic
     var updated = false;
@@ -1103,9 +1189,16 @@ class Solver {
         solutionCount = _solveWithBacktrackingByEntry(
             entryGroups, 0, 0, unmappedClues, entryPossibleClues, solutionCount, callback);
         break;
+      case MappingStrategy.entryMrv:
+        Map<Entry, List<Clue>> entryPossibleClues = puzzle.getPossibleCluesForEntries(unmappedClues, availableEntries);
+        solutionCount = _solveWithBacktrackingByEntryMrv(
+            availableEntries, unmappedClues, entryPossibleClues, solutionCount, callback);
+        break;
     }
 
     stopwatch.stop();
+    statistics.mappingBacktrackingTime = stopwatch.elapsed;
+    statistics.mappingSolutionsFound = solutionCount;
     print('Backtracking time: ${stopwatch.elapsedMilliseconds}ms');
     if (solutionCount > 0) {
       print('Backtracking mappings: $solutionCount solution(s) found!');
@@ -1162,6 +1255,221 @@ class Solver {
     return groups;
   }
 
+  /// Legacy MRV mapping search.
+  ///
+  /// Picks the unmapped entry with the fewest compatible clue values, using the
+  /// current grid digit domains. This mirrors SolverV2's `entryMrv` strategy and
+  /// keeps the legacy engine usable on jigsaw-style puzzles such as `splits`.
+  int _solveWithBacktrackingByEntryMrv(
+    List<Entry> entries,
+    List<Clue> availableClues,
+    Map<Entry, List<Clue>> entryPossibleClues,
+    int solutionCount,
+    bool Function()? callback,
+  ) {
+    if (_stoppedByCallback) return solutionCount;
+    statistics.mappingBacktrackingNodes++;
+    final unmappedEntries = entries.where((entry) => entry.clueId == null).toList();
+    if (unmappedEntries.isEmpty || availableClues.isEmpty) {
+      if (isSolutionValid()) {
+        tracer.logBacktrace('Backtracking: Solution found!');
+        solutionCount++;
+        tracer.printSolution(puzzle);
+        print(
+            'Clue mapping: ${puzzle.clues.values.where((clue) => clue.entry != null).map((clue) => '${clue.id}->${clue.entry!.id}').join(', ')}');
+        if (callback != null && !callback()) {
+          _stoppedByCallback = true;
+          tracer.logBacktrace('Backtracking: Callback returned false.');
+          return solutionCount;
+        }
+      } else {
+        // The mapping is complete but some entries (for example huge-domain
+        // clues) still need values. Solve them with the known-mapping engine.
+        _solveKnownMapping(() {
+          solutionCount++;
+          return callback?.call() ?? true;
+        }, true);
+      }
+      return solutionCount;
+    }
+
+    Entry? chosenEntry;
+    List<Clue>? chosenClues;
+    var chosenOptions = 0;
+    var chosenDegree = 0;
+
+    for (final entry in unmappedEntries) {
+      final candidates = <Clue>[];
+      var options = 0;
+      for (final clue in entryPossibleClues[entry] ?? const <Clue>[]) {
+        if (!availableClues.contains(clue)) continue;
+        final values = _legacyCompatibleValues(clue, entry);
+        if (values == null) {
+          candidates.add(clue);
+          options += 1 << 20;
+          continue;
+        }
+        if (values.isEmpty) continue;
+        candidates.add(clue);
+        options += values.length;
+      }
+      if (candidates.isEmpty) return solutionCount;
+      final degree = entries.where((other) => other != entry && entry.intersects(other)).length;
+      final better = chosenEntry == null ||
+          options < chosenOptions ||
+          (options == chosenOptions && degree > chosenDegree) ||
+          (options == chosenOptions && degree == chosenDegree && entry.id.compareTo(chosenEntry.id) < 0);
+      if (better) {
+        chosenEntry = entry;
+        chosenClues = candidates;
+        chosenOptions = options;
+        chosenDegree = degree;
+      }
+    }
+
+    final entry = chosenEntry!;
+    for (final clue in chosenClues!) {
+      final clueValues = clue.possibleValues;
+      if (clueValues == null || clueValues.isEmpty) continue;
+
+      entry.clueId = clue.id;
+      clue.entry = entry;
+      try {
+        if (clueValues.length > _legacyStructuralThreshold) {
+          // Narrow a huge domain structurally and let the value search decide.
+          final mappedValues = clueValues
+              .map((value) => puzzle.mappingFunction == null ? value : puzzle.mappingFunction!(value))
+              .where((value) => value.toString().length == entry.length)
+              .where((value) => entry.possibleValues == null || entry.possibleValues!.contains(value))
+              .toSet();
+          if (mappedValues.isEmpty) continue;
+          final previousClueValues = clue.possibleValues;
+          final previousEntryValues = entry.possibleValues;
+          clue.possibleValues = Set.from(clueValues);
+          entry.possibleValues = mappedValues;
+          try {
+            solutionCount = _solveWithBacktrackingByEntryMrv(
+              entries,
+              availableClues.where((candidate) => candidate != clue).toList(),
+              entryPossibleClues,
+              solutionCount,
+              callback,
+            );
+          } finally {
+            clue.possibleValues = previousClueValues;
+            entry.possibleValues = previousEntryValues;
+          }
+          if (_stoppedByCallback) break;
+        } else {
+          for (final value in clueValues) {
+            final entryValue = puzzle.mappingFunction == null ? value : puzzle.mappingFunction!(value);
+            if (entryValue.toString().length != entry.length) continue;
+            if (entry.possibleValues != null && !entry.possibleValues!.contains(entryValue)) continue;
+            if (!_legacyValueCompatible(entry, entryValue)) continue;
+
+            final previousClueValues = clue.possibleValues;
+            final previousEntryValues = entry.possibleValues;
+            clue.possibleValues = {value};
+            entry.possibleValues = {entryValue};
+            try {
+              solutionCount = _solveWithBacktrackingByEntryMrv(
+                entries,
+                availableClues.where((candidate) => candidate != clue).toList(),
+                entryPossibleClues,
+                solutionCount,
+                callback,
+              );
+            } finally {
+              clue.possibleValues = previousClueValues;
+              entry.possibleValues = previousEntryValues;
+            }
+            if (_stoppedByCallback) break;
+          }
+        }
+      } finally {
+        entry.clueId = null;
+        clue.entry = null;
+      }
+      if (_stoppedByCallback) break;
+    }
+
+    return solutionCount;
+  }
+
+  static const _legacyStructuralThreshold = 64;
+
+  /// Compatible clue values for [entry]. Null means the clue domain is huge and
+  /// should be narrowed structurally.
+  List<int>? _legacyCompatibleValues(Clue clue, Entry entry) {
+    final values = clue.possibleValues;
+    if (values == null) return const [];
+    if (values.length > _legacyStructuralThreshold) return null;
+    final result = <int>[];
+    for (final value in values) {
+      final entryValue = puzzle.mappingFunction == null ? value : puzzle.mappingFunction!(value);
+      if (entryValue.toString().length != entry.length) continue;
+      if (entry.possibleValues != null && !entry.possibleValues!.contains(entryValue)) continue;
+      if (!_legacyValueCompatible(entry, entryValue)) continue;
+      result.add(value);
+    }
+    return result;
+  }
+
+  /// Cheap digit-domain forward check against every intersecting entry.
+  bool _legacyValueCompatible(Entry entry, int value) {
+    final grid = _legacyGridFor(entry);
+    if (grid == null) return true;
+    final text = value.toString();
+    for (var index = 0; index < entry.length && index < text.length; index++) {
+      final digit = text.codeUnitAt(index) - 48;
+      final (row, col) = _legacyCellOf(entry, index);
+      if (row < 0 || row >= grid.rows || col < 0 || col >= grid.cols) continue;
+      final cell = grid.cells[row][col];
+      final Entry? other;
+      final int otherIndex;
+      switch (entry.orientation) {
+        case EntryOrientation.across:
+          other = cell.downEntry ?? cell.upEntry;
+          otherIndex = cell.downEntry != null ? cell.downIndex : cell.upIndex;
+        case EntryOrientation.down:
+        case EntryOrientation.up:
+          other = cell.acrossEntry;
+          otherIndex = cell.acrossIndex;
+      }
+      if (other == null || other.id == entry.id) continue;
+      final otherValues = other.possibleValues;
+      if (otherValues == null || otherValues.isEmpty) continue;
+      final compatible = otherValues.any((otherValue) {
+        final otherText = otherValue.toString();
+        return otherIndex >= 0 && otherIndex < otherText.length && otherText.codeUnitAt(otherIndex) - 48 == digit;
+      });
+      if (!compatible) return false;
+    }
+    return true;
+  }
+
+  static (int, int) _legacyCellOf(Entry entry, int index) {
+    return switch (entry.orientation) {
+      EntryOrientation.across => (entry.row, entry.col + index),
+      EntryOrientation.down => (entry.row + index, entry.col),
+      EntryOrientation.up => (entry.row - index, entry.col),
+    };
+  }
+
+  Grid? _legacyGridFor(Entry entry) {
+    for (final grid in puzzle.grids.values) {
+      if (entry.row < 0 || entry.row >= grid.rows || entry.col < 0 || entry.col >= grid.cols) continue;
+      final cell = grid.cells[entry.row][entry.col];
+      final resident = switch (entry.orientation) {
+        EntryOrientation.across => cell.acrossEntry,
+        EntryOrientation.down => cell.downEntry,
+        EntryOrientation.up => cell.upEntry,
+      };
+      if (resident?.id == entry.id) return grid;
+    }
+    return null;
+  }
+
   int _solveWithBacktrackingByEntry(
     List<List<Entry>> entryGroups,
     int groupIndex,
@@ -1171,20 +1479,21 @@ class Solver {
     int solutionCount,
     bool Function()? callback,
   ) {
+    if (_stoppedByCallback) return solutionCount;
+    statistics.mappingBacktrackingNodes++;
     if (groupIndex == entryGroups.length) {
       // Base case: All entries have been mapped
       if (isSolutionValid()) {
         tracer.logBacktrace('Backtracking: Solution found!');
-        if (callback != null) {
-          if (!callback()) {
-            tracer.logBacktrace('Backtracking: Callback returned false.');
-            return solutionCount;
-          }
-        }
+        solutionCount++;
         tracer.printSolution(puzzle);
         print(
             'Clue mapping: ${puzzle.clues.values.where((c) => c.entry != null).map((clue) => '${clue.id}->${clue.entry!.id}').join(', ')}');
-        solutionCount++;
+        if (callback != null && !callback()) {
+          _stoppedByCallback = true;
+          tracer.logBacktrace('Backtracking: Callback returned false.');
+          return solutionCount;
+        }
       } else {
         tracer.logBacktrace('Backtracking: Not a valid solution.');
       }
@@ -1263,11 +1572,13 @@ class Solver {
 
           // Backtrack values
           _restoreState(savedState);
+          if (_stoppedByCallback) break;
         }
 
         // Backtrack mapping
         currentEntry.clueId = null;
         clue.entry = null;
+        if (_stoppedByCallback) break;
       }
     }
 
@@ -1286,23 +1597,23 @@ class Solver {
     int solutionCount,
     bool Function()? callback,
   ) {
+    if (_stoppedByCallback) return solutionCount;
+    statistics.mappingBacktrackingNodes++;
     if (unmappedClues.isEmpty) {
       // Base case: All expressables assigned. Check if it's a valid solution.
       // All clues have been mapped, now try to solve the puzzle.
       // _solveKnownMapping(callback);
       if (isSolutionValid()) {
         tracer.logBacktrace('Backtracking: Solution found!');
-        if (callback != null) {
-          if (!callback()) {
-            tracer.logBacktrace('Backtracking: Callback returned false.');
-            return solutionCount; // Stop if callback returns false
-          }
-        }
+        solutionCount++;
         tracer.printSolution(puzzle);
         // Print mapping
         print('Clue mapping: ${puzzle.clues.values.map((clue) => '${clue.id}->${clue.entry?.id}').join(', ')}');
-
-        solutionCount++;
+        if (callback != null && !callback()) {
+          _stoppedByCallback = true;
+          tracer.logBacktrace('Backtracking: Callback returned false.');
+          return solutionCount; // Stop if callback returns false
+        }
       } else {
         tracer.logBacktrace('Backtracking: Not a valid solution.');
       }
@@ -1393,11 +1704,13 @@ class Solver {
 
         // Backtrack values
         _restoreState(savedState);
+        if (_stoppedByCallback) break;
       }
 
       // Backtrack mapping
       entry.clueId = null;
       currentClue.entry = null;
+      if (_stoppedByCallback) break;
     }
 
     return solutionCount;

@@ -86,7 +86,7 @@ import 'package:crossnumber/src/models/puzzle_definition.dart';
 import 'package:crossnumber/src/models/statement.dart';
 import 'package:crossnumber/src/models/variable.dart';
 
-PuzzleDefinition elementary_number_theory() {
+PuzzleDefinition elementaryNumberTheory() {
   var gridString = [
     '+--+--+--+--+--+--+--+',
     '|1 :2 |3 :  |4 :  :5 |',
@@ -256,6 +256,9 @@ void setAnswers(PuzzleDefinition puzzle) {
 }
 
 class ElementaryNumberTheoryConstraint extends PuzzleConstraint {
+  @override
+  bool get isPlaceholder => true;
+
   @override
   void initialise(PuzzleDefinition puzzle, {bool trace = false}) {}
 

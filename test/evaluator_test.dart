@@ -126,6 +126,40 @@ void main() {
       final evaluatedResult = evaluator.evaluateExpression(expression, ['A'], min: 1, max: 999);
       expect(evaluatedResult.map((r) => r.value), unorderedEquals([21, 543]));
     });
+
+    test('evaluates a large left operand with a repeated variable', () {
+      final puzzle = PuzzleDefinition(
+        name: 'test',
+        grids: {},
+        entries: {},
+        clues: {},
+        variables: {
+          'U': Variable('U', {8}),
+          'R': Variable('R', {2}),
+        },
+      );
+
+      for (final (text, expected) in [
+        ('16384 + U + U', 16400),
+        ('16384 + U + 8', 16400),
+        ('16384 + 8 + U', 16400),
+        ('U + U + 16384', 16400),
+        ('16384 - U - U', 16368),
+        ('16384 - U - 8', 16368),
+        ('16384 - 8 - U', 16368),
+        ('R^U * U^R', 16384),
+        ('R^U * U^R + U + U + U', 16408),
+      ]) {
+        final expression = Parser(text).parse();
+        final results = Evaluator(puzzle).evaluateExpression(
+          expression,
+          ['R', 'U'],
+          min: 0,
+          max: 1000000,
+        );
+        expect(results.map((result) => result.value), [expected], reason: text);
+      }
+    });
   });
   group('Relational Operators', () {
     test('Less Than Operator', () {
@@ -383,6 +417,94 @@ void main() {
       expect(results.single.variableValues, {'A': 2, 'C': 2});
     });
 
+    test('evaluates a conjunction by pinning shared variables', () {
+      final clue = Clue('C', [ExpressionConstraint("A < B & A = 'B")]);
+      final puzzle = PuzzleDefinition(
+        name: 'test',
+        grids: {},
+        entries: {},
+        clues: {'C': clue},
+        variables: {
+          'A': Variable('A', {12, 21, 34, 43}),
+          'B': Variable('B', {12, 21, 34, 43}),
+        },
+      );
+
+      final results = Evaluator(puzzle).evaluate(clue, min: 10, max: 99);
+
+      final pairs = {
+        for (final result in results) (a: result.variableValues['A'], b: result.variableValues['B']),
+      };
+      expect(pairs, {(a: 12, b: 21), (a: 34, b: 43)});
+    });
+
+    test('bounds an equality side by the other side range', () {
+      final clue = Clue('C1', [ExpressionConstraint(r'(A - B) = $multiple(C)')]);
+      final puzzle = PuzzleDefinition(
+        name: 'test',
+        grids: {},
+        entries: {},
+        clues: {'C': clue},
+        variables: {
+          'A': Variable('A', {10, 12}),
+          'B': Variable('B', {2}),
+          'C': Variable('C', {2, 5}),
+        },
+      );
+
+      final results = Evaluator(puzzle).evaluate(clue, min: 1, max: 100);
+
+      final assignments = {
+        for (final result in results)
+          (a: result.variableValues['A'], b: result.variableValues['B'], c: result.variableValues['C']),
+      };
+      expect(assignments, {
+        (a: 10, b: 2, c: 2),
+        (a: 12, b: 2, c: 2),
+        (a: 12, b: 2, c: 5),
+      });
+    });
+
+    test('evaluates a negated generator by membership', () {
+      final clue = Clue('C', [ExpressionConstraint('NOT (#square)')]);
+      final puzzle = PuzzleDefinition(name: 'test', grids: {}, entries: {}, clues: {'C': clue}, variables: {});
+
+      final results = Evaluator(puzzle).evaluate(clue, min: 1, max: 20, previousResults: {
+        for (var value = 1; value <= 20; value++) value,
+      });
+
+      expect(
+        results.map((result) => result.value),
+        unorderedEquals([2, 3, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20]),
+      );
+    });
+
+    test('projects a filtered sum against a discrete target set', () {
+      final clue = Clue('C', [ExpressionConstraint(r'$isPrime (A + B)')]);
+      final puzzle = PuzzleDefinition(
+        name: 'test',
+        grids: {},
+        entries: {},
+        clues: {'C': clue},
+        variables: {
+          'A': Variable('A', {1, 2, 3}),
+          'B': Variable('B', {2, 3, 4}),
+        },
+      );
+
+      final projection = Evaluator(puzzle).evaluateSumProjection(
+        clue,
+        min: 1,
+        max: 20,
+        previousResults: {5, 7},
+      );
+
+      expect(projection, isNotNull);
+      expect(projection!.values, {5, 7});
+      expect(projection.variables['A'], {1, 2, 3});
+      expect(projection.variables['B'], {2, 3, 4});
+    });
+
     test('restricts the first self-reference from previous results', () {
       final clue = Clue('C', [ExpressionConstraint('@ IF @ % 2 = 0')]);
       final puzzle = PuzzleDefinition(name: 'test', grids: {}, entries: {}, clues: {'C': clue}, variables: {});
@@ -399,6 +521,42 @@ void main() {
       final results = Evaluator(puzzle).evaluate(clue, min: 1, max: 4, previousResults: {2, 3, 4});
 
       expect(results.map((result) => result.value), unorderedEquals([3, 4]));
+    });
+    test('restricts a root NOT to the previous results', () {
+      final clue = Clue('C', [ExpressionConstraint('NOT 11')]);
+      final puzzle = PuzzleDefinition(name: 'test', grids: {}, entries: {}, clues: {'C': clue}, variables: {});
+
+      final results = Evaluator(puzzle).evaluate(clue, min: 10, max: 12, previousResults: {10, 11});
+
+      // The complement is taken inside the owner's remaining values, so 12 is
+      // not reintroduced.
+      expect(results.map((result) => result.value), equals([10]));
+    });
+
+    test('evaluates REVERSE against the operand digit range', () {
+      final puzzle = PuzzleDefinition(
+        name: 'test',
+        grids: {},
+        entries: {},
+        clues: {},
+        variables: {
+          'A': Variable('A', {128}),
+        },
+      );
+      final expression = Parser("'A").parse();
+      final evaluator = Evaluator(puzzle);
+
+      // A 3-digit owner narrowed to {821} must still find the operand 128.
+      final narrowed = evaluator.evaluateExpression(expression, ['A'], min: 821, max: 821);
+      expect(narrowed.map((result) => result.value), [821]);
+
+      // The wide range finds the same result.
+      final wide = evaluator.evaluateExpression(expression, ['A'], min: 100, max: 999);
+      expect(wide.map((result) => result.value), [821]);
+
+      // A reversed value outside the owner range is still rejected.
+      final rejected = evaluator.evaluateExpression(expression, ['A'], min: 800, max: 820);
+      expect(rejected, isEmpty);
     });
   });
 }

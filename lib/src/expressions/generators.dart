@@ -8,18 +8,45 @@ abstract class Generator {
 
 abstract class CachedGenerator extends Generator {
   final List<int> _values = [];
+  int _maxExtended = 0;
+
   void _extend(int max);
+
+  /// Extends the cache at most once per increasing [max].
+  ///
+  /// A sparse generator's largest value is often below the requested maximum
+  /// (for example, the largest sum of two primes below 10000 is 9998). Using
+  /// the last value as the bound would re-run the expensive extension on every
+  /// lookup.
+  void _ensureExtended(int max) {
+    if (max <= _maxExtended) return;
+    _extend(max);
+    _maxExtended = max;
+  }
+
+  /// Extends the cache to [max] without materialising the filtered list.
+  ///
+  /// Call this before many [contains] checks so the expensive extension runs
+  /// once rather than once per candidate value.
+  void ensureExtended(int max) => _ensureExtended(max);
 
   @override
   List<int> getValues(int min, int max) {
-    _extend(max);
+    _ensureExtended(max);
     return _values.where((p) => p >= min && p <= max).toList();
   }
 
   bool contains(int n) {
-    _extend(n);
-    return _values.contains(n);
+    _ensureExtended(n);
+    if (_valueSet == null || _setLength != _values.length) {
+      _valueSet = _values.toSet();
+      _setLength = _values.length;
+    }
+    return _valueSet!.contains(n);
   }
+
+  Set<int>? _valueSet;
+  int _setLength = -1;
 }
 
 class PrimeGenerator extends CachedGenerator {
@@ -127,7 +154,7 @@ class SumTwoPrimesGenerator extends CachedGenerator {
     }
     var primeGenerator = GeneratorRegistry().get('prime') as PrimeGenerator;
     final primes = primeGenerator.getValues(2, maxPrime);
-    var newValues = <int>[];
+    var newValues = <int>{};
     for (var p1 in primes) {
       if (p1 > maxPrime) break;
       var maxP2 = max - p1;
@@ -141,8 +168,8 @@ class SumTwoPrimesGenerator extends CachedGenerator {
         newValues.add(sum12);
       }
     }
-    newValues.sort();
-    _values.addAll(newValues);
+    final sorted = newValues.toList()..sort();
+    _values.addAll(sorted);
   }
 }
 
@@ -160,7 +187,7 @@ class ProductTwoPrimesGenerator extends CachedGenerator {
     }
     var primeGenerator = GeneratorRegistry().get('prime') as PrimeGenerator;
     final primes = primeGenerator.getValues(2, maxPrime);
-    var newValues = <int>[];
+    var newValues = <int>{};
     for (var p1 in primes) {
       if (p1 > maxPrime) break;
       var maxP2 = max ~/ p1;
@@ -174,8 +201,8 @@ class ProductTwoPrimesGenerator extends CachedGenerator {
         newValues.add(prod12);
       }
     }
-    newValues.sort();
-    _values.addAll(newValues);
+    final sorted = newValues.toList()..sort();
+    _values.addAll(sorted);
   }
 }
 
@@ -193,7 +220,7 @@ class ProductFivePrimesGenerator extends CachedGenerator {
     }
     var primeGenerator = GeneratorRegistry().get('prime') as PrimeGenerator;
     final primes = primeGenerator.getValues(2, maxPrime);
-    var newValues = <int>[];
+    var newValues = <int>{};
     for (var p1 in primes) {
       if (p1 > maxPrime) break;
       var maxP2 = max ~/ p1 ~/ p1 ~/ p1 ~/ p1;
@@ -225,8 +252,8 @@ class ProductFivePrimesGenerator extends CachedGenerator {
         }
       }
     }
-    newValues.sort();
-    _values.addAll(newValues);
+    final sorted = newValues.toList()..sort();
+    _values.addAll(sorted);
   }
 }
 
@@ -529,6 +556,18 @@ class GeneratorRegistry {
   Generator? get(String name) {
     return _generators[name];
   }
+}
+
+/// Squares with exactly [length] digits, from the shared square generator.
+Set<int> squaresOfLength(int length) => _valuesOfLength(GeneratorRegistry().get('square')!, length);
+
+/// Triangular numbers with exactly [length] digits, from the shared generator.
+Set<int> triangularsOfLength(int length) => _valuesOfLength(GeneratorRegistry().get('triangular')!, length);
+
+Set<int> _valuesOfLength(Generator generator, int length) {
+  final min = pow(10, length - 1).toInt();
+  final max = pow(10, length).toInt() - 1;
+  return generator.getValues(min, max).toSet();
 }
 
 /// An error thrown when a generator encounters an error.

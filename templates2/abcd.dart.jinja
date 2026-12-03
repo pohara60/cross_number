@@ -92,19 +92,19 @@ void setAnswers(PuzzleDefinition puzzle) {
   // puzzle.entries['D1']!.answer = 11;
 }
 
-class {{env['ABCD']}}Constraint extends PuzzleConstraint {
+class {{env['ABCD']}}Constraint extends PuzzleConstraintBase {
+  // Placeholder until the puzzle rule is implemented. Remove this override
+  // once one of the lifecycle hooks below does real work.
   @override
-  void initialise(PuzzleDefinition puzzle, {bool trace = false}) {}
+  bool get isPlaceholder => true;
 
-  @override
-  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
-
-  @override
-  (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
-
-  @override
-  bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) => true;
-
-  @override
-  void onBacktrackingStart(PuzzleDefinition puzzle, {bool trace = false}) {}
+  // Override only the hooks the puzzle needs, for example:
+  //
+  // @override
+  // Set<String>? get scope => {'A1', 'D2'};
+  //
+  // @override
+  // (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) {
+  //   ...
+  // }
 }

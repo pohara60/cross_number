@@ -4,68 +4,12 @@ import 'dart:io';
 
 import 'package:args/args.dart';
 import 'package:crossnumber/src/models/puzzle_definition.dart';
+import 'package:crossnumber/src/models/puzzle_diagnostics.dart';
 import 'package:crossnumber/src/models/snakes_and_ladders_grid.dart';
 import 'package:crossnumber/src/solver.dart';
 import 'package:crossnumber/src/solver_tracer.dart';
-import '../puzzles/abcd.dart';
-import '../puzzles/after_nicholas.dart';
-import '../puzzles/allsquare.dart';
-import '../puzzles/asp.dart';
-import '../puzzles/couples_differences.dart';
-import '../puzzles/die_another_day.dart';
-import '../puzzles/increasing_prime.dart';
-import '../puzzles/mathematical_inspiration.dart';
-import '../puzzles/onesumamuse.dart';
-import '../puzzles/primania.dart';
-import '../puzzles/puzzle2.dart';
-import '../puzzles/puzzle3.dart';
-import '../puzzles/relationship.dart';
-import '../puzzles/simple_puzzle.dart';
-import '../puzzles/snakes_and_ladders.dart';
-import '../puzzles/splits.dart';
-import '../puzzles/sum_squares.dart';
-import '../puzzles/summingsquares.dart';
-import '../puzzles/thirty.dart';
-import '../puzzles/threes.dart';
-import '../puzzles/twosquares.dart';
-import '../puzzles/wheels.dart';
-import '../puzzles/yet_another_sudoku.dart';
-import '../puzzles/elementary_number_theory.dart';
-import '../puzzles/all_square.dart';
-import '../puzzles/containing_pi.dart';
-import '../puzzles/triples.dart';
-import '../puzzles/borderseries.dart';
-
-final puzzleMap = <String, PuzzleDefinition Function()>{
-  'abcd': abcd,
-  'after_nicholas': afterNicholas,
-  'allsquare': allsquare,
-  'asp': asp,
-  'couples_differences': couplesDifferences,
-  'die_another_day': dieAnotherDay,
-  'increasing_prime': increasingPrimes,
-  'mathematical_inspiration': mathematicalInspiration,
-  'onesumamuse': onesumamuse,
-  'primania': primania,
-  'puzzle2': puzzle2,
-  'puzzle3': puzzle3,
-  'relationship': relationship,
-  'simple_puzzle': simplePuzzle,
-  'snakes_and_ladders': snakesAndLadders,
-  'splits': splits,
-  'sum_squares': sumsquares,
-  'thirty': thirty,
-  'threes': threes,
-  'twosquares': twosquares,
-  'wheels': wheels,
-  'summingsquares': summingsquares,
-  'yet_another_sudoku': yetAnotherSudoku,
-  'elementary_number_theory': elementary_number_theory,
-  'all_square': all_square,
-  'containing_pi': containing_pi,
-  'triples': triples,
-  'borderseries': borderseries,
-};
+import 'package:crossnumber/src/solver_v2/solver_v2.dart';
+import '../tool/puzzle_catalogue.dart';
 
 void main(List<String> arguments) {
   final parser = ArgParser()
@@ -73,6 +17,13 @@ void main(List<String> arguments) {
     ..addFlag('list', abbr: 'l', negatable: false, help: 'List available puzzles.')
     ..addFlag('trace', abbr: 't', help: 'Enable solver tracing.')
     ..addFlag('backtrace', abbr: 'b', help: 'Enable backtrace tracing.')
+    ..addFlag('diagnostics', abbr: 'd', negatable: false, help: 'Report modelling gaps before solving.')
+    ..addOption('engine',
+        abbr: 'e',
+        allowed: ['auto', 'legacy', 'v2'],
+        defaultsTo: 'auto',
+        help: 'Solver engine. auto (default) uses v2 for the verified catalogue and legacy '
+            'otherwise; legacy is kept as a fallback.')
     ..addFlag('help', abbr: 'h', negatable: false, help: 'Show this help.');
 
   try {
@@ -124,14 +75,73 @@ void main(List<String> arguments) {
       traceBacktrace: results['backtrace'] as bool,
     );
 
+    final requestedEngine = results['engine'] as String;
+    final engine = requestedEngine == 'auto' ? (v2Puzzles.contains(puzzleName) ? 'v2' : 'legacy') : requestedEngine;
+    print('Engine: $engine');
+
+    if (engine == 'v2') {
+      final solver = SolverV2(puzzle, tracer: tracer);
+
+      // Run after the engine has applied `initialise` hooks, because those hooks
+      // may derive domains that the diagnostic should see.
+      solver.initialise();
+      if (results['diagnostics'] as bool) {
+        print(diagnose(puzzle));
+      }
+
+      final result = solver.solve();
+      print(result);
+
+      // Search restores the root domains when it finishes. Put the first
+      // solution back on the model so the grid, entries and clues below show
+      // the answer instead of the unsolved domains.
+      if (result.solutions.isNotEmpty) {
+        result.solutions.first.applyToPuzzle(puzzle);
+      }
+
+      // Unknown-mapping puzzles only reveal the clue-to-entry mapping in the
+      // solution. Print it once, in the same form as the legacy engine.
+      if (result.solutions.isNotEmpty && result.solutions.first.clueEntries.isNotEmpty) {
+        final mapping =
+            result.solutions.first.clueEntries.entries.map((entry) => '${entry.key}->${entry.value}').join(', ');
+        print('Clue mapping: $mapping');
+      }
+
+      for (final grid in puzzle.grids.values) {
+        print(grid);
+      }
+      print('Entries:');
+      for (final entry in puzzle.entries.values) {
+        final value = entry.solution;
+        print('${entry.id}: ${value ?? '${entry.possibleValues?.length ?? 0} values'}');
+      }
+      print('Clues:');
+      for (final clue in puzzle.clues.values) {
+        final value = clue.solution;
+        print('${clue.id}: ${value ?? '${clue.possibleValues?.length ?? 0} values'}');
+      }
+      return;
+    }
+
     var useTransitiveGrouping = ['asp', 'borderseries'].contains(puzzleName);
 
     final solver =
         Solver(puzzle, allowBacktracking: true, tracer: tracer, useTransitiveGrouping: useTransitiveGrouping);
 
-    var mappingStrategy = puzzleName == 'allsquare' ? MappingStrategy.entryPriority : MappingStrategy.cluePriority;
+    // Run after the Solver constructor, because `initialise` hooks may add
+    // entries or derive domains that the diagnostic should see.
+    if (results['diagnostics'] as bool) {
+      print(diagnose(puzzle));
+    }
 
-    solver.solve(null, mappingStrategy);
+    final mappingStrategy = puzzleName == 'allsquare'
+        ? MappingStrategy.entryPriority
+        : puzzle.clues.length == puzzle.entries.length
+            ? MappingStrategy.entryMrv
+            : MappingStrategy.cluePriority;
+
+    // Stop after the first solution, matching the SolverV2 CLI.
+    solver.solve(() => false, mappingStrategy);
   } on FormatException catch (e) {
     print(e.message);
     print('');

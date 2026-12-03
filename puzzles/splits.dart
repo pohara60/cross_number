@@ -14,6 +14,7 @@
 import 'package:crossnumber/src/expressions/evaluator.dart';
 import 'package:crossnumber/src/expressions/monadic.dart';
 import 'package:crossnumber/src/models/clue.dart';
+import 'package:crossnumber/src/models/entry.dart';
 import 'package:crossnumber/src/models/expression_constraint.dart';
 import 'package:crossnumber/src/models/ordering_constraint.dart';
 import 'package:crossnumber/src/models/puzzle_constraint.dart';
@@ -68,7 +69,7 @@ PuzzleDefinition splits() {
       'U': Clue('U', [ExpressionConstraint(r"$split 5613")], length: 4),
       'V': Clue('V', [ExpressionConstraint(r"$split 1516")], length: 4),
       'W': Clue('W', [ExpressionConstraint(r"$split 8616")], length: 4),
-      'X': Clue('X', [], length: 4),
+      'X': Clue('X', [], length: 5),
       'Y': Clue('Y', [], length: 5),
       'Z': Clue('Z', [ExpressionConstraint(r"$split 4517")], length: 5),
     },
@@ -84,15 +85,12 @@ PuzzleDefinition splits() {
 
 void registerPuzzleFunctions() {
   // Register puzzle specific functions
-  final MonadicFunctionRegistry monadicFunctionRegistry =
-      MonadicFunctionRegistry();
-  monadicFunctionRegistry.registerFunction('split', (values,
-      {int? min, int? max}) {
+  final MonadicFunctionRegistry monadicFunctionRegistry = MonadicFunctionRegistry();
+  monadicFunctionRegistry.registerFunction('split', (values, {int? min, int? max}) {
     final results = <int>{};
     for (var v in values) {
       if (v < 1000 || v > 9999) {
-        throw EvaluatorException(
-            'split function requires a 4-digit number, got $v');
+        throw EvaluatorException('split function requires a 4-digit number, got $v');
       }
       final s = v.toString();
       for (var i = 1; i < s.length; i++) {
@@ -103,8 +101,7 @@ void registerPuzzleFunctions() {
           results.add(result);
         }
         final result2 = part1 * part1 * part1 + part2;
-        if ((min == null || result2 >= min) &&
-            (max == null || result2 <= max)) {
+        if ((min == null || result2 >= min) && (max == null || result2 <= max)) {
           results.add(result2);
         }
       }
@@ -119,7 +116,31 @@ void registerPuzzleFunctions() {
 }
 
 void setAnswers(PuzzleDefinition puzzle) {
-  // puzzle.entries['A1']!.answer = 191;
+  puzzle.entries['A1']!.answer = 4111;
+  puzzle.entries['A5']!.answer = 171;
+  puzzle.entries['A7']!.answer = 924;
+  puzzle.entries['A8']!.answer = 1141;
+  puzzle.entries['A10']!.answer = 1153;
+  puzzle.entries['A11']!.answer = 883;
+  puzzle.entries['A12']!.answer = 21964;
+  puzzle.entries['A15']!.answer = 451;
+  puzzle.entries['A17']!.answer = 1217;
+  puzzle.entries['A19']!.answer = 2253;
+  puzzle.entries['A20']!.answer = 582;
+  puzzle.entries['A21']!.answer = 756;
+  puzzle.entries['A22']!.answer = 2222;
+  puzzle.entries['D2']!.answer = 1212;
+  puzzle.entries['D3']!.answer = 145;
+  puzzle.entries['D4']!.answer = 113;
+  puzzle.entries['D5']!.answer = 1186;
+  puzzle.entries['D6']!.answer = 748;
+  puzzle.entries['D7']!.answer = 91142;
+  puzzle.entries['D9']!.answer = 13872;
+  puzzle.entries['D13']!.answer = 1156;
+  puzzle.entries['D14']!.answer = 4182;
+  puzzle.entries['D16']!.answer = 525;
+  puzzle.entries['D17']!.answer = 132;
+  puzzle.entries['D18']!.answer = 252;
 }
 
 class SplitsConstraint extends PuzzleConstraint {
@@ -139,32 +160,42 @@ class SplitsConstraint extends PuzzleConstraint {
   }
 
   @override
-  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) =>
-      (true, false);
+  (bool, bool) propagate(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
 
   @override
-  (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) =>
-      (true, false);
+  (bool, bool) enforceDistinct(PuzzleDefinition puzzle, {bool trace = false}) => (true, false);
 
   @override
   bool checkSolution(PuzzleDefinition puzzle, {bool trace = false}) {
     // The two unclued entries are multiples of the same entry.
-    var foundEntry = false;
-    final uncluedEntries =
-        puzzle.clues.values.where((c) => c.constraints.isEmpty).toList();
-    for (var entry in puzzle.entries.values) {
-      if (entry.solution != null &&
-          uncluedEntries.every((c) =>
-              c.possibleValues?.any((v) => v % entry.solution! == 0) ??
-              false)) {
+    //
+    // The unclued clues have no expression constraints. Their mapped entries are
+    // the two unclued entries; both must be multiples of one other entry.
+    final uncluedClues = puzzle.clues.values.where((clue) => clue.constraints.isEmpty).toList();
+    if (uncluedClues.length != 2) return false;
+
+    final uncluedEntries = <Entry>[];
+    for (final clue in uncluedClues) {
+      final entry = clue.entry;
+      if (entry == null || entry.solution == null) return false;
+      uncluedEntries.add(entry);
+    }
+    final values = [for (final entry in uncluedEntries) entry.solution!];
+
+    for (final entry in puzzle.entries.values) {
+      if (uncluedEntries.contains(entry)) continue;
+      final factor = entry.solution;
+      if (factor == null || factor == 0) continue;
+      if (values.every((value) => value % factor == 0)) {
         if (trace) {
-          print(
-              'SplitsConstraint: unclued entries ${uncluedEntries.map((c) => c.id).join(', ')} are multiples of entry ${entry.id} answer ${entry.solution}');
+          print('SplitsConstraint: unclued entries '
+              '${uncluedEntries.map((entry) => '${entry.id}=${entry.solution}').join(', ')} '
+              'are multiples of entry ${entry.id} answer $factor');
         }
-        foundEntry = true;
+        return true;
       }
     }
-    return foundEntry;
+    return false;
   }
 
   @override
