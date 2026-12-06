@@ -1,0 +1,71 @@
+Cross Number Solver v2 CLI
+Loading puzzle: increasingfibonnaci
+Cannot invert expression with entry on both sides: (e+e)
+Puzzle: IncreasingFibonacci
+Grids: (main)
+Entries:{
+  A: ((VI+c)*2), (IX-D) 729 {111..119,121..129,131,132,709 more,999}
+  a: (e-I), (II+B) 90 {10..29,70 more,99}
+  b: ((X-c)-B) 810 {101..109,111..119,121,122,790 more,999}
+  B: (a-II), (III-c), ((X-c)-b) 81 {11..19,21..29,31,32,61 more,99}
+  c: (III-B), ((A/2)-VI), (X-(B+b)) 90 {10..29,70 more,99}
+  C: (VIII-F) 90 {10..29,70 more,99}
+  d: (V+E) 81 {11..19,21..29,31,32,61 more,99}
+  D: (IX-A) 90 {10..29,70 more,99}
+  e: (I+a), (F-IV) 90 {10..29,70 more,99}
+  E: (d-V) 90 {10..29,70 more,99}
+  F: (IV+e), (VIII-C) 900 {100..119,880 more,999}
+}
+Clues:{
+  I: (e-a) null null
+  II: (a-B) null null
+  III: (B+c) null null
+  IV: (F-e) null null
+  V: (d-E) null null
+  VI: ((A/2)-c) null null
+  VII: (e+e) null null
+  VIII: (C+F) null null
+  IX: (A+D) null null
+  X: ((B+b)+c) null null
+}
+Variables:{
+}
+
+Puzzle: IncreasingFibonacci
+Engine: v2
+Engine: SolverV2
+Consistent: true
+Solved: true
+Statistics: SolverStatistics(propagation=1782ms, iterations=18, backtracking=2ms, nodes=5, values=4, solutions=1, completed=true), checks=228, removals=3337
+Solution: I=15, II=24, III=39, IV=40, V=65, VI=104, VII=120, VIII=195, IX=312, X=520, A=244, a=45, b=481, B=21, c=18, C=95, d=92, D=68, e=60, E=27, F=100
+
++--+--+--+--+--+
+| 2  4  4| 2  1|
++--+  +  +--+  +
+| 9  5| 8| 6  8|
++  +--+  +  +--+
+| 2  7| 1  0  0|
++--+--+--+--+--+
+Entries:
+A: 244
+a: 45
+b: 481
+B: 21
+c: 18
+C: 95
+d: 92
+D: 68
+e: 60
+E: 27
+F: 100
+Clues:
+I: 15
+II: 24
+III: 39
+IV: 40
+V: 65
+VI: 104
+VII: 120
+VIII: 195
+IX: 312
+X: 520

@@ -16,6 +16,7 @@ import '../puzzles/cubesandwich.dart';
 import '../puzzles/die_another_day.dart';
 import '../puzzles/elementary_number_theory.dart';
 import '../puzzles/increasing_prime.dart';
+import '../puzzles/increasingfibonnaci.dart';
 import '../puzzles/letters.dart';
 import '../puzzles/mathematical_inspiration.dart';
 import '../puzzles/nren_n.dart';
@@ -61,6 +62,7 @@ final puzzleMap = <String, PuzzleDefinition Function()>{
   'die_another_day': dieAnotherDay,
   'elementary_number_theory': elementaryNumberTheory,
   'increasing_prime': increasingPrimes,
+  'increasingfibonnaci': increasingFibonacci,
   'letters': letters,
   'mathematical_inspiration': mathematicalInspiration,
   'nren_n': nrenN,
@@ -112,6 +114,7 @@ const v2Puzzles = <String>{
   'die_another_day',
   'elementary_number_theory',
   'increasing_prime',
+  'increasingfibonnaci',
   'letters',
   'mathematical_inspiration',
   'nren_n',

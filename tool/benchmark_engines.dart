@@ -135,6 +135,7 @@ const _notes = <String, String>{
   'die_another_day': 'Three grids; dice-face table propagation.',
   'elementary_number_theory': 'Fifteen statement filters on 5-digit entries.',
   'increasing_prime': 'Known mapping; search after propagation.',
+  'increasingfibonnaci': 'Ordered clues; products of Fibonacci triples.',
   'letters': 'Nine distinct letter values; expression entries.',
   'mathematical_inspiration': 'Known mapping; expression propagation.',
   'nren_n': 'Eight-prime letter values; entry is answer +/- reverse; \$nren monadic.',

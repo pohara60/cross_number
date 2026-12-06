@@ -26,6 +26,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | die_another_day | 1.2 s | 816 ms | Three grids; dice-face table propagation. |
 | elementary_number_theory | 2.0 s | 1.7 s | Fifteen statement filters on 5-digit entries. |
 | increasing_prime | 9.4 s | 9.4 s | Known mapping; search after propagation. |
+| increasingfibonnaci | 1.7 s | 1.7 s | Ordered clues; products of Fibonacci triples. |
 | letters | 5.7 s | 1.9 s | Nine distinct letter values; expression entries. |
 | mathematical_inspiration | 2.4 s | 2.2 s | Known mapping; expression propagation. |
 | nren_n | 2.6 s | 2.5 s | Eight-prime letter values; entry is answer ± reverse; `$nren` monadic. |
