@@ -1,3 +1,12 @@
+/*
+Power Play
+
+Usual conventions apply: no duplicate entries and no leading zeros.
+
+Lessons learned
+- No additional lessons recorded.
+*/
+
 // ignore_for_file: unused_import
 
 import 'package:crossnumber/src/expressions/monadic.dart';

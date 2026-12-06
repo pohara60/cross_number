@@ -1,3 +1,15 @@
+/*
+Numeri in Italiano by Moog
+
+The letters represent the numbers 1 to 13 inclusive in some order, with the
+same letter representing the same number throughout. The square-root sign
+applies to the letter immediately after it. No entry starts with zero and all
+entries are distinct.
+
+Lessons learned
+- Parentheses are needed for exponents, for example (O^T)(T^O).
+*/
+
 // ignore_for_file: unused_import
 
 import 'package:crossnumber/src/models/entry.dart';

@@ -31,9 +31,10 @@ PuzzleDefinition myPuzzle() {
 }
 ```
 
-Start the file with a short comment containing the puzzle title and source, the rules, the ASCII
-grid, the clue list, and an empty `## Solution` block. Existing puzzle files are the reference for
-the exact style.
+Start the file with a block comment containing the puzzle title and source, the puzzle
+explanation/rules, and any lessons learned from the original implementation. Do not paste the grid,
+clue list or solution into the comment; those live in the definition, `setAnswers` and the output
+file. Existing puzzle files are the reference for the exact style.
 
 Pick the closest existing modelling style:
 

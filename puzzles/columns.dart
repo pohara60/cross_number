@@ -1,3 +1,14 @@
+/*
+It's All About Columns by MatriX
+
+No entry starts with zero and all entries are distinct. The completed grid has
+the property that the column entries and any unchecked digits in a column are
+somehow connected.
+
+Lessons learned
+- No additional lessons recorded.
+*/
+
 // ignore_for_file: unused_import
 
 import 'dart:math';

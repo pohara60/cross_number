@@ -1,3 +1,15 @@
+/*
+Absurd by Nod
+
+Letters in the clues stand for 11 distinct prime numbers below 100. The clue
+a, b, c, d gives the entry (a + sqrt(b)) * (c - sqrt(d)). Entries are distinct
+and do not start with zero.
+
+Lessons learned
+- Added the Absurd puzzle; the difference-of-squares simplification is used
+  directly in the entries.
+*/
+
 // ignore_for_file: unused_import
 
 import 'package:crossnumber/src/expressions/generators.dart';

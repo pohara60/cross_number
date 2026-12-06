@@ -1,3 +1,13 @@
+/*
+Letters
+
+Letters puzzles use a grid with across and down expressions. The letters are
+distinct numbers in the range 1 to 9, and entries cannot start with zero.
+
+Lessons learned
+- No additional lessons recorded.
+*/
+
 // ignore_for_file: unused_import
 
 import 'package:crossnumber/src/models/entry.dart';

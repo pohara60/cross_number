@@ -1,3 +1,14 @@
+/*
+ABCDE by Nod
+
+A, B, C, D and E are five primes such that A < B < C < D < E. The normal
+rules of algebra apply, all entries are distinct and no entry starts with zero.
+
+Lessons learned
+- The puzzle solves without a variable ordering constraint.
+- It solves faster when the ordering constraint is enabled.
+*/
+
 // ignore_for_file: unused_import
 
 import 'dart:math';

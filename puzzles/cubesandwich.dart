@@ -1,3 +1,12 @@
+/*
+Cube Sandwich
+
+Usual conventions apply: no duplicate entries and no leading zeros.
+
+Lessons learned
+- No additional lessons recorded.
+*/
+
 // ignore_for_file: unused_import
 
 import 'package:crossnumber/src/models/entry.dart';

@@ -1,3 +1,18 @@
+/*
+The Listener Crossword No 4816 Transformation by Elap
+
+Each clue is a normal algebraic expression for the value to be entered, with
+the number of digits given in brackets. The 28 letters stand for different
+cubes greater than 1 and less than 100,000. The clues contain only letters,
+not digits. Sorted by numeric value, the clue letters give a two-part message:
+"bY JUsT SPElLING it" explains how to change each grid digit, and
+"By HeAd oF WORD" explains how to replace the result. All grid entries are
+different and none starts with zero.
+
+Lessons learned
+- No additional lessons recorded.
+*/
+
 // ignore_for_file: unused_import
 
 import 'dart:math';
