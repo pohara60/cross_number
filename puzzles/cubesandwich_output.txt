@@ -1,0 +1,48 @@
+Cross Number Solver v2 CLI
+Loading puzzle: cubesandwich
+Unsupported monadic for inversion: reverse
+Unsupported monadic for inversion: reverse
+Puzzle: CubeSandwich
+Grids: (main)
+Entries:{
+  A1: #cube 65610 {11011..11019,11021..11029,11031,11032,65590 more,99999}
+  A5:  90 {10..29,70 more,99}
+  A7:  90 {10..29,70 more,99}
+  A8: #cube 90000 {10000..10019,89980 more,99999}
+  D1: #triangular 729 {111..119,121..129,131,132,709 more,999}
+  D2: #square 900 {100..119,880 more,999}
+  D3: #triangular 810 {110..129,790 more,999}
+  D4: #triangular 900 {100..119,880 more,999}
+  D6: reverse(((A5+A7))) 90 {10..29,70 more,99}
+}
+Clues:{
+}
+Variables:{
+}
+
+Puzzle: CubeSandwich
+Engine: v2
+Engine: SolverV2
+Consistent: true
+Solved: true
+Statistics: SolverStatistics(propagation=247ms, iterations=6, completed=true), checks=103, removals=159210
+Solution: A1=21952, A5=36, A7=25, A8=19683, D1=231, D2=169, D3=528, D4=253, D6=16
+
++--+--+--+--+--+
+| 2  1  9  5  2|
++  +  +--+  +  +
+| 3  6| 1| 2  5|
++  +  +  +  +  +
+| 1  9  6  8  3|
++--+--+--+--+--+
+Entries:
+A1: 21952
+A5: 36
+A7: 25
+A8: 19683
+D1: 231
+D2: 169
+D3: 528
+D4: 253
+D6: 16
+Clues:

@@ -11,20 +11,27 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | Puzzle | Legacy | SolverV2 | Notes |
 |---|---|---|---|
 | abcd | 7.8 s | 8.0 s | Clue expressions and variables. |
+| abcde | 5.2 s | 4.7 s | Five ordered prime variables; expression entries. |
+| absurd | 147 ms | 114 ms | Eleven prime variables; difference-of-squares entries. |
 | after_nicholas | 3.5 s | 2.5 s | Known mapping; expression propagation. |
 | all_change | 73 ms | 62 ms | Known mapping; many entries. |
 | allsquare | 12.3 s | 1.9 s | Unknown mapping; 30 clues for 28 entries. |
 | ascending_selfies | 281 ms | 289 ms | Unknown mapping; clue labels are grid entry numbers; L/P message tie-break. |
 | asp | 653 ms | 579 ms | Known mapping; expression propagation. |
 | borderseries | > 2 min | 14.2 s | Four-term square sum; arithmetic sequence; two unclued entries. |
+| columns | 207 ms | 178 ms | Multiple solutions; v2 matches the published grid. |
 | containing_pi | 827 ms | 168 ms | Known mapping; search after propagation. |
 | couples_differences | > 2 min | 11.9 s | Reverse pairs, 4-digit subtraction and conjunctions. |
+| cubesandwich | 182 ms | 92 ms | Cubes, triangulars and a reverse sum. |
 | die_another_day | 1.2 s | 816 ms | Three grids; dice-face table propagation. |
 | elementary_number_theory | 2.0 s | 1.7 s | Fifteen statement filters on 5-digit entries. |
 | increasing_prime | 9.4 s | 9.4 s | Known mapping; search after propagation. |
+| letters | 5.7 s | 1.9 s | Nine distinct letter values; expression entries. |
 | mathematical_inspiration | 2.4 s | 2.2 s | Known mapping; expression propagation. |
 | nren_n | 2.6 s | 2.5 s | Eight-prime letter values; entry is answer ± reverse; `$nren` monadic. |
+| numeriitaliano | 1.1 s | 1.0 s | Thirteen letter values; arithmetic and square-root terms. |
 | onesumamuse | 11.9 s | 13.1 s | Clue reverse pairs enforced; unique solution. |
+| powerplay | 27 ms | 43 ms | Squares, triangulars and a power expression. |
 | primania | > 2 min | 1.9 s | Unknown mapping; 16 clues over 25 entries. |
 | puzzle2 | 54 ms | 32 ms | Multiple valid solutions. |
 | puzzle3 | 4.0 s | 2.0 s | Known mapping; expression propagation. |
@@ -38,6 +45,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | thirty | > 2 min | 14.3 s | Two grids; fifteen-pair custom constraint. |
 | three_grids | 88 ms | 67 ms | Three grids; positional square/triangular/prime table constraint. |
 | threes | 1.3 s | 1.0 s | Many valid solutions (7480). |
+| transformation | 2.3 s | 1.3 s | Cubic letter values and arithmetic entries. |
 | triples | 18.1 s | 21.2 s | Known mapping; many entries. |
 | twosquares | 28 ms | 25 ms | Known mapping; custom distinct constraint. |
 | what_a_year | 29 ms | 158 ms | No clues; every entry is a square with a square digit sum; solved by propagation. |

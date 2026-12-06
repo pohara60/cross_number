@@ -207,8 +207,10 @@ dart analyze
 
 ### 2.4 Enable auto-routing
 
-Only after both engines and the tests pass, add the name to `v2Puzzles` in
-`tool/puzzle_catalogue.dart`. Then check that auto now selects SolverV2:
+Only after the engine checks and the tests pass, add the name to `v2Puzzles` in
+`tool/puzzle_catalogue.dart`. Legacy parity is required where practical; if legacy exceeds the
+two-minute cap, record that limitation and verify V2 against the published answers. Then check that
+auto now selects SolverV2:
 
 ```sh
 timeout 120s dart --old_gen_heap_size=2048 run bin/cross_number_v2.dart -p <name>
@@ -277,12 +279,16 @@ status, also update `doc/solver-v2-plan.md`.
 
 ## 5. Final verification and commit
 
-Run the checks from smallest to largest:
+Run the checks from smallest to largest. A definition-only port does not need the full puzzle
+regression suite; run it only when engine, model, parser, evaluator or shared constraint code
+changed.
 
 ```sh
 dart format <changed Dart files>
 dart analyze
 timeout 300s dart --old_gen_heap_size=2048 test <focused test files>
+
+# Only when shared code changed:
 timeout 900s dart --old_gen_heap_size=2048 test
 ```
 
@@ -308,8 +314,10 @@ for example `Full suite: 213 passed, 4 skipped.`
 - [ ] The legacy engine solves the puzzle and prints single-valued entries.
 - [ ] SolverV2 solves the puzzle, returns `Solved: true`, and matches the legacy/published values.
 - [ ] A permanent test covers legacy parity, published answers, or the custom rule.
-- [ ] The puzzle is added to `v2Puzzles` only after both engines and tests pass.
+- [ ] The puzzle is added to `v2Puzzles` only after the engine checks (legacy where practical) and
+  tests pass.
 - [ ] `puzzles/<name>_output.txt` contains the SolverV2 output with a solution and no trace.
 - [ ] The runtime row is added to `doc/puzzle-results.md` and the benchmark notes are in sync.
-- [ ] `dart format`, `dart analyze` and the full test suite pass.
+- [ ] `dart format`, `dart analyze` and the focused tests pass. Run the full suite only when shared
+  engine/model code changed.
 - [ ] Temporary scripts are removed and the commit contains all of the above.

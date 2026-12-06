@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:collection/collection.dart';
 import 'package:crossnumber/src/models/evaluation_result.dart';
 import 'package:crossnumber/src/models/expressable.dart';
+import 'package:crossnumber/src/models/expression_range.dart';
 import 'package:crossnumber/src/models/expressable_group.dart';
 import 'package:crossnumber/src/models/puzzle_definition.dart';
 import 'package:crossnumber/src/models/clue.dart';
@@ -429,11 +430,13 @@ class Solver {
     //   return (true, false);
     // }
 
-    // if expressable.possibleValues == null then the min and max are not known
-    final solveMin = expressable.min ?? 1;
-    final solveMax = expressable.max ?? 100000; // Arbitrarily large
+    // If possibleValues is null, derive the range from the entry/clue length
+    // instead of using a fixed 1..99999 window.
+    final range = expressionRange(expressable);
+    final solveMin = range.min;
+    final solveMax = range.max;
 
-    final evaluator = Evaluator(puzzle);
+    final evaluator = Evaluator(puzzle)..wideLeftFallback = expressable.useLengthRange;
 
     var results = <EvaluationFinalResult>[];
     try {
@@ -576,8 +579,10 @@ class Solver {
 
     var results = <EvaluationFinalResult>[];
     try {
-      results = evaluator.evaluate(expressable,
-          min: expressable.min ?? 1, max: expressable.max ?? 99999, previousResults: expressable.possibleValues);
+      final range = expressionRange(expressable);
+      evaluator.wideLeftFallback = expressable.useLengthRange;
+      results =
+          evaluator.evaluate(expressable, min: range.min, max: range.max, previousResults: expressable.possibleValues);
     } on EvaluatorNotPossibleException catch (e) {
       if (tracer.trace) {
         tracer.logSolve('    Expression for ${expressable.id} could not be evaluated: ${e.msg}');

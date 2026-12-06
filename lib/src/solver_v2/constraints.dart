@@ -4,6 +4,7 @@ import 'package:crossnumber/src/models/clue.dart';
 import 'package:crossnumber/src/models/entry.dart';
 import 'package:crossnumber/src/models/evaluation_result.dart';
 import 'package:crossnumber/src/models/expressable.dart';
+import 'package:crossnumber/src/models/expression_range.dart';
 import 'package:crossnumber/src/models/ordering_constraint.dart';
 import 'package:crossnumber/src/models/puzzle_constraint.dart';
 import 'package:crossnumber/src/models/puzzle_definition.dart';
@@ -31,10 +32,11 @@ class ExpressionPropagationConstraint extends ScopedConstraint {
   }
 
   static (bool consistent, bool updated) _propagate(EngineProblem problem, Expressable expressable) {
-    final solveMin = expressable.min ?? 1;
-    final solveMax = expressable.max ?? 100000;
+    final range = expressionRange(expressable);
+    final solveMin = range.min;
+    final solveMax = range.max;
 
-    final evaluator = Evaluator(problem.puzzle);
+    final evaluator = Evaluator(problem.puzzle)..wideLeftFallback = expressable.useLengthRange;
 
     // A filtered sum with a small discrete target can be projected exactly
     // without enumerating its cross product.
@@ -233,10 +235,12 @@ class ExpressionGroupConstraint extends ScopedConstraint {
       evaluator = evaluator.copyWith(pinnedVariables: pinnedVariables);
     }
 
+    final range = expressionRange(expressable);
+    evaluator.wideLeftFallback = expressable.useLengthRange;
     final results = evaluator.evaluate(
       expressable,
-      min: expressable.min ?? 1,
-      max: expressable.max ?? 99999,
+      min: range.min,
+      max: range.max,
       previousResults: expressable.possibleValues,
     );
 

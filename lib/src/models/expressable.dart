@@ -80,6 +80,12 @@ abstract class Expressable {
     }
   }
 
+  /// Use the declared entry/clue length to derive expression evaluation
+  /// bounds when no materialised possible-values set exists.
+  ///
+  /// Opt-in so existing puzzles keep their established evaluation ranges.
+  bool useLengthRange = false;
+
   /// Answer used for debugging
   /// This is not used in the solver.
   /// The expected answer, when the puzzle defines one.

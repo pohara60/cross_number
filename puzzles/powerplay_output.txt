@@ -1,0 +1,46 @@
+Cross Number Solver v2 CLI
+Loading puzzle: powerplay
+Puzzle: PowerPlay
+Grids: (main)
+Entries:{
+  A1: #square 65610 {11011..11019,11021..11029,11031,11032,65590 more,99999}
+  A5: #square 90 {10..29,70 more,99}
+  A7: #square 90 {10..29,70 more,99}
+  A8: powers(D6) 90000 {10000..10019,89980 more,99999}
+  D1: #square 729 {111..119,121..129,131,132,709 more,999}
+  D2: #square 900 {100..119,880 more,999}
+  D3: #triangular 810 {110..129,790 more,999}
+  D4: #triangular 900 {100..119,880 more,999}
+  D6: #triangular 90 {10..29,70 more,99}
+}
+Clues:{
+}
+Variables:{
+}
+
+Puzzle: PowerPlay
+Engine: v2
+Engine: SolverV2
+Consistent: true
+Solved: true
+Statistics: SolverStatistics(propagation=117ms, iterations=5, completed=true), checks=87, removals=159210
+Solution: A1=11449, A5=49, A7=64, A8=46656, D1=144, D2=196, D3=465, D4=946, D6=36
+
++--+--+--+--+--+
+| 1  1  4  4  9|
++  +  +--+  +  +
+| 4  9| 3| 6  4|
++  +  +  +  +  +
+| 4  6  6  5  6|
++--+--+--+--+--+
+Entries:
+A1: 11449
+A5: 49
+A7: 64
+A8: 46656
+D1: 144
+D2: 196
+D3: 465
+D4: 946
+D6: 36
+Clues:

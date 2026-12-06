@@ -35,6 +35,12 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
   // The minimum and maximum result values for the evaluation
   num? minResult;
   num? maxResult;
+
+  /// Use a wider fallback for a left operand whose range is not known.
+  ///
+  /// Long-entry puzzles can enable this when expression results or intermediate
+  /// values exceed the normal small-clue limit.
+  bool wideLeftFallback = false;
   // Previously known results for the evaluation, used for hard-coded #result generator
   List<int>? knownResults;
 
@@ -56,7 +62,8 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
       .._selfReferenceId = _selfReferenceId
       .._selfValues = _selfValues
       .._notUniverse = _notUniverse
-      .._sortedDomains = _sortedDomains;
+      .._sortedDomains = _sortedDomains
+      ..wideLeftFallback = wideLeftFallback;
   }
 
   /// Evaluates the given [expressable] and returns a list of [EvaluationFinalResult]
@@ -406,24 +413,35 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
       leftMin = min > lo ? min : lo;
       leftMax = max < hi ? max : hi;
       if (leftMin > leftMax) return const [];
-    } else if (expression.operator.type == TokenType.PLUS && _isRangeReliable(rightExpression)) {
-      // left + right = result, so left is in
-      // [min - rightMax, max - rightMin].
+    } else if (!_isRangeReliable(leftExpression) &&
+        expression.operator.type == TokenType.PLUS &&
+        _isRangeReliable(rightExpression)) {
+      // A generator or other opaque left side cannot use a fixed fallback.
+      // Invert the result range through the exact right side instead.
       final (lo, hi) = _expressionRange(rightExpression, min, max);
       leftMin = min - hi;
       leftMax = max - lo;
       if (leftMin > leftMax) return const [];
-    } else if (expression.operator.type == TokenType.MINUS && _isRangeReliable(rightExpression)) {
-      // left - right = result, so left is in
-      // [min + rightMin, max + rightMax].
+    } else if (!_isRangeReliable(leftExpression) &&
+        expression.operator.type == TokenType.MINUS &&
+        _isRangeReliable(rightExpression)) {
       final (lo, hi) = _expressionRange(rightExpression, min, max);
       leftMin = min + lo;
       leftMax = max + hi;
       if (leftMin > leftMax) return const [];
     } else {
       // TODO If child nodes only have one value, then we can compute it and use that value to compuute the min/max for the other side.
-      leftMin = -arbitraryLimit;
-      leftMax = arbitraryLimit;
+      final fallback = wideLeftFallback
+          ? [
+                arbitraryLimit,
+                _maxAbsValue(leftExpression),
+                min.abs(),
+                max.abs(),
+              ].reduce((a, b) => a > b ? a : b) +
+              arbitraryLimit
+          : arbitraryLimit;
+      leftMin = -fallback;
+      leftMax = fallback;
     }
 
     if (expression.operator.type == TokenType.AMPERSAND) {
@@ -860,8 +878,7 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
   /// Whether [_expressionRange] gives a true bound for [expression].
   ///
   /// Unknown nodes fall back to the caller's range, which is not a bound for an
-  /// operand of a sum or difference. Only use the operand range inversion when
-  /// the node's range is exact.
+  /// operand of a sum or difference.
   bool _isRangeReliable(Expression expression) {
     if (expression is NumberExpression) return true;
     if (expression is VariableExpression) return true;
@@ -883,6 +900,31 @@ class Evaluator implements ExpressionVisitor<List<EvaluationResult>> {
       }
     }
     return false;
+  }
+
+  /// The largest absolute literal, variable or grid-reference value in
+  /// [expression], or [arbitraryLimit] when it cannot be determined.
+  int _maxAbsValue(Expression expression) {
+    if (expression is NumberExpression) return expression.value.abs().toInt();
+    if (expression is VariableExpression) {
+      final values = puzzle.getExpressable(expression.name).possibleValues;
+      if (values == null || values.isEmpty) return arbitraryLimit;
+      return values.map((value) => value.abs()).reduce((a, b) => a > b ? a : b);
+    }
+    if (expression is GridReferenceExpression) {
+      final id = '${expression.gridId}.${expression.referenceId}';
+      final values = puzzle.getExpressable(id).possibleValues;
+      if (values == null || values.isEmpty) return arbitraryLimit;
+      return values.map((value) => value.abs()).reduce((a, b) => a > b ? a : b);
+    }
+    if (expression is GroupingExpression) return _maxAbsValue(expression.expression);
+    if (expression is UnaryExpression) return _maxAbsValue(expression.right);
+    if (expression is BinaryExpression) {
+      final left = _maxAbsValue(expression.left);
+      final right = _maxAbsValue(expression.right);
+      return left > right ? left : right;
+    }
+    return arbitraryLimit;
   }
 
   /// The possible value range of [expression] inside `[min, max]`.

@@ -1,0 +1,58 @@
+Cross Number Solver v2 CLI
+Loading puzzle: columns
+Puzzle: Columns
+Grids: (main)
+Entries:{
+  A1: isPalindrome(lt(A12)) 810 {101..109,111..119,121,122,790 more,999}
+  A3: (#triangular-A1) 81 {11..19,21..29,31,32,61 more,99}
+  A5: #harshad 81 {11..19,21..29,31,32,61 more,99}
+  A7: isAscendingDigits(A7), (A7 IF (((A7%digitsum(A7)))=0)) 900 {100..119,880 more,999}
+  A8: isDescendingDigits(multiple(A10)) 810 {101..109,111..119,121,122,790 more,999}
+  A10: reverse(digitproduct(A5)) 90 {10..29,70 more,99}
+  A11: adjacentprime(A10) 90 {10..29,70 more,99}
+  A12: (A8-#triangular) 900 {100..119,880 more,999}
+  D1: #product4primes 6561 {1111..1119,1121..1129,1131,1132,6541 more,9999}
+  D2: factor(A5) 81 {11..19,21..29,31,32,61 more,99}
+  D3: (#triangular-D6) 810 {101..109,111..119,121,122,790 more,999}
+  D4: #product4primes 9000 {1000..1019,8980 more,9999}
+  D6: multiple(A3) 900 {100..119,880 more,999}
+  D9: factor(D2) 81 {11..19,21..29,31,32,61 more,99}
+}
+Clues:{
+}
+Variables:{
+}
+
+Puzzle: Columns
+Engine: v2
+Engine: SolverV2
+Consistent: true
+Solved: true
+Statistics: SolverStatistics(propagation=325ms, iterations=13, backtracking=4ms, nodes=4, values=3, solutions=1, completed=true), checks=211, removals=21181
+Solution: A1=424, A3=11, A5=84, A7=234, A8=621, A10=23, A11=29, A12=450, D1=4862, D2=42, D3=132, D4=1430, D6=429, D9=14
+
++--+--+--+--+--+
+| 4  2  4| 1  1|
++  +--+  +  +  +
+| 8  4| 2  3  4|
++  +  +--+  +  +
+| 6  2  1| 2  3|
++  +  +  +--+  +
+| 2  9| 4  5  0|
++--+--+--+--+--+
+Entries:
+A1: 424
+A3: 11
+A5: 84
+A7: 234
+A8: 621
+A10: 23
+A11: 29
+A12: 450
+D1: 4862
+D2: 42
+D3: 132
+D4: 1430
+D6: 429
+D9: 14
+Clues:
