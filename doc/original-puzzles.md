@@ -256,6 +256,10 @@ Batch 1 is partially complete:
 - Still needs propagation work: `prime`, `inbetweeners`, `undersix`.
 - `dicenets2` uses distinct primes for `#product3primes`; allowing repeated
   primes produced a second solution with D3 = 12.
+- `prime` is blocked by the square-root equality propagation: A1 reaches an
+  empty domain instead of admitting the published 30313.
+- `undersix` is blocked by the A/a label parsing/intersection: the down entry
+  `a` empties before its 3-digit domain can be used.
 - Regression status: full suite passes with 249 tests and 4 skipped.
 
 ## Suggested milestones
