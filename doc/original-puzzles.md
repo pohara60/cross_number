@@ -13,13 +13,14 @@ reading a new PDF, [`puzzle-creation.md`](puzzle-creation.md).
 ## Current state
 
 - Original puzzle directories: **70**
-- Already ported: **18**
+- Already ported: **19**
   - `abcd`
   - `abcde`
   - `absurd`
   - `afternicholas` → `after_nicholas`
   - `columns`
   - `cubesandwich`
+  - `dicenets2`
   - `dieanotherday` → `die_another_day`
   - `increasingprime` → `increasing_prime`
   - `increasingfibonnaci`
@@ -32,10 +33,10 @@ reading a new PDF, [`puzzle-creation.md`](puzzle-creation.md).
   - `thirty`
   - `transformation`
   - `wheels`
-- Not ported: **52**
+- Not ported: **51**
 - Skipped older variants: **4** (`primecuts`, `root66`, `knights`, `dicenets`)
-- In scope: **48**
-- Current v2 catalogue: **43** puzzles
+- In scope: **47**
+- Current v2 catalogue: **44** puzzles
 
 All original puzzle directories have a `README.md`, a `README.md` solution block and a
 `*_output.txt`. Those are the starting point for `setAnswers` and for parity tests. Do not copy the
@@ -241,10 +242,10 @@ are out of scope; port the newer variant only.
 
 Batch 1 is partially complete:
 
-- Ported: `abcde`, `absurd`, `columns`, `cubesandwich`, `increasingfibonnaci`, `letters`,
-  `numeriitaliano`, `powerplay`, `transformation`.
-- Remaining in Batch 1: `combinations`, `cyclingprimes`, `dicenets2`, `inbetweeners`,
-  `almostfermat`, `partners`, `prime`, `undersix`.
+- Ported: `abcde`, `absurd`, `columns`, `cubesandwich`, `dicenets2`,
+  `increasingfibonnaci`, `letters`, `numeriitaliano`, `powerplay`, `transformation`.
+- Remaining in Batch 1: `combinations`, `cyclingprimes`, `inbetweeners`, `almostfermat`,
+  `partners`, `prime`, `undersix`.
 - Engine fix: expression evaluation can now opt in to the declared entry/clue
   length when `possibleValues` is null, so six- and seven-digit results are not
   truncated by the old 1..99999 fallback. This fixed `transformation`.
@@ -253,11 +254,8 @@ Batch 1 is partially complete:
   result-range inversion. This restored `increasing_primes` from a hang to about
   7 seconds.
 - Still needs propagation work: `prime`, `inbetweeners`, `undersix`.
-- `dicenets2` is modelled but still not consistent: `#Power3` correctly means
-  a power with exponent at least 3 (`D7 = 16`, not 25), but the multi-value
-  `$multiple #Power3` and `#triangular - A29` propagation still leave domains
-  empty. Keep it out of the catalogue until the generator/monadic combination
-  is fixed.
+- `dicenets2` uses distinct primes for `#product3primes`; allowing repeated
+  primes produced a second solution with D3 = 12.
 - Regression status: full suite passes with 249 tests and 4 skipped.
 
 ## Suggested milestones

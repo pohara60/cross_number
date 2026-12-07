@@ -6,6 +6,7 @@ import '../puzzles/abcde.dart';
 import '../puzzles/absurd.dart';
 import '../puzzles/columns.dart';
 import '../puzzles/cubesandwich.dart';
+import '../puzzles/dicenets2.dart';
 import '../puzzles/increasingfibonnaci.dart';
 import '../puzzles/letters.dart';
 import '../puzzles/numeriitaliano.dart';
@@ -28,6 +29,10 @@ void main() {
 
     test('cubesandwich', () {
       _expectPublishedAnswers(cubesandwich());
+    });
+
+    test('dicenets2', () {
+      _expectPublishedAnswers(dicenets2());
     });
 
     test('increasingfibonnaci', () {

@@ -132,6 +132,7 @@ const _notes = <String, String>{
   'containing_pi': 'Known mapping; search after propagation.',
   'couples_differences': 'Reverse pairs, 4-digit subtraction and conjunctions.',
   'cubesandwich': 'Cubes, triangulars and a reverse sum.',
+  'dicenets2': 'Digits 1-6; dice-net generators and expression entries.',
   'die_another_day': 'Three grids; dice-face table propagation.',
   'elementary_number_theory': 'Fifteen statement filters on 5-digit entries.',
   'increasing_prime': 'Known mapping; search after propagation.',

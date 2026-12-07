@@ -23,6 +23,7 @@ minutes is shown as `> 2 min`. Values are from the date of this phase and will v
 | containing_pi | 827 ms | 168 ms | Known mapping; search after propagation. |
 | couples_differences | > 2 min | 11.9 s | Reverse pairs, 4-digit subtraction and conjunctions. |
 | cubesandwich | 182 ms | 92 ms | Cubes, triangulars and a reverse sum. |
+| dicenets2 | 1.7 s | 1.4 s | Digits 1-6; dice-net generators and expression entries. |
 | die_another_day | 1.2 s | 816 ms | Three grids; dice-face table propagation. |
 | elementary_number_theory | 2.0 s | 1.7 s | Fifteen statement filters on 5-digit entries. |
 | increasing_prime | 9.4 s | 9.4 s | Known mapping; search after propagation. |

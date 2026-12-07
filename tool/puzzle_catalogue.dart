@@ -13,6 +13,7 @@ import '../puzzles/containing_pi.dart';
 import '../puzzles/columns.dart';
 import '../puzzles/couples_differences.dart';
 import '../puzzles/cubesandwich.dart';
+import '../puzzles/dicenets2.dart';
 import '../puzzles/die_another_day.dart';
 import '../puzzles/elementary_number_theory.dart';
 import '../puzzles/increasing_prime.dart';
@@ -59,6 +60,7 @@ final puzzleMap = <String, PuzzleDefinition Function()>{
   'containing_pi': containingPi,
   'couples_differences': couplesDifferences,
   'cubesandwich': cubesandwich,
+  'dicenets2': dicenets2,
   'die_another_day': dieAnotherDay,
   'elementary_number_theory': elementaryNumberTheory,
   'increasing_prime': increasingPrimes,
@@ -111,6 +113,7 @@ const v2Puzzles = <String>{
   'containing_pi',
   'couples_differences',
   'cubesandwich',
+  'dicenets2',
   'die_another_day',
   'elementary_number_theory',
   'increasing_prime',
