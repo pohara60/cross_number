@@ -253,8 +253,11 @@ Batch 1 is partially complete:
   result-range inversion. This restored `increasing_primes` from a hang to about
   7 seconds.
 - Still needs propagation work: `prime`, `inbetweeners`, `undersix`.
-- `dicenets2` is modelled but legacy answer checks fail transiently while entry
-  domains are incomplete; do not register it until that is resolved.
+- `dicenets2` is modelled but still not consistent: `#Power3` correctly means
+  a power with exponent at least 3 (`D7 = 16`, not 25), but the multi-value
+  `$multiple #Power3` and `#triangular - A29` propagation still leave domains
+  empty. Keep it out of the catalogue until the generator/monadic combination
+  is fixed.
 - Regression status: full suite passes with 249 tests and 4 skipped.
 
 ## Suggested milestones
