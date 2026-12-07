@@ -191,7 +191,6 @@ class SolverV2 {
     statistics.reset();
     puzzle.solverEngine = SolverEngine.v2;
     final previousCheckAnswer = Expressable.checkAnswer;
-    Expressable.checkAnswer = false;
 
     try {
       final problem = _ensureProblem();
@@ -214,6 +213,7 @@ class SolverV2 {
         // solution check even when propagation solved every entry.
         mappingUsed = true;
         tracer.logSolve('SolverV2: starting clue-to-entry mapping search.');
+        Expressable.checkAnswer = false;
 
         // Apply the puzzle's mapping-start hooks once. Both strategy attempts
         // share the resulting state.
@@ -266,6 +266,7 @@ class SolverV2 {
             tracer.logSolve('SolverV2: mapping search found ${solutions.length} solution(s).');
           }
         }
+        Expressable.checkAnswer = previousCheckAnswer;
       } else if (problem.checkSolution()) {
         statistics.solutionsFound = 1;
         solutions = [SolverSolution.fromPuzzle(puzzle)];
@@ -274,6 +275,7 @@ class SolverV2 {
       } else if (options.allowBacktracking) {
         searchUsed = true;
         tracer.logSolve('SolverV2: propagation incomplete, starting search.');
+        Expressable.checkAnswer = false;
         final outcome = problem.search(
           stopAfterFirst: options.stopAfterFirstSolution,
           accept: callback,
@@ -286,6 +288,7 @@ class SolverV2 {
         } else {
           tracer.logSolve('SolverV2: search found ${solutions.length} solution(s).');
         }
+        Expressable.checkAnswer = previousCheckAnswer;
       } else {
         reason = 'Propagation reached a fixed point but the puzzle is not fully '
             'solved and backtracking is disabled.';

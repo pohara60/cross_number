@@ -1,3 +1,4 @@
+import 'package:crossnumber/src/expressions/evaluator.dart';
 import 'package:crossnumber/src/models/expressable.dart';
 import 'package:crossnumber/src/models/puzzle_definition.dart';
 import 'package:crossnumber/src/solver.dart';
@@ -94,6 +95,20 @@ void main() {
       Expressable.checkAnswer = false;
       SolverV2(expressionFixture()).solve();
       expect(Expressable.checkAnswer, isFalse);
+    });
+
+    test('checks published answers during propagation', () {
+      final previous = Expressable.checkAnswer;
+      addTearDown(() => Expressable.checkAnswer = previous);
+      Expressable.checkAnswer = true;
+
+      final puzzle = expressionFixture();
+      puzzle.clues['1A']!.answer = 999;
+
+      expect(
+        () => SolverV2(puzzle).solve(),
+        throwsA(isA<EvaluatorException>()),
+      );
     });
   });
 
